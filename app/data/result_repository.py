@@ -1,15 +1,17 @@
 """Truy vấn bài làm và kết quả. Ảnh phiếu đã nắn phẳng nằm trong thư mục scans cạnh tệp dữ liệu."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from app.core.exams import sheet_code
+from app.core.exams import Exam, sheet_code
 from app.core.grading import Result, count_correct
 from app.core.questions import LETTERS
+from app.core.statistics import Attempt
 from app.data.database import Database
 
 _SELECT = """
     SELECT p.id, p.number, p.full_name, p.unit, v.code, e.question_count, e.id AS exam_id,
+           p.soldier_id,
            r.answers, r.correct, r.doubts, r.confirmed
     FROM exam_papers p
     JOIN exams e ON e.id = p.exam_id
@@ -38,6 +40,16 @@ class ResultRepository:
     def results(self, exam_id: int) -> list[Result]:
         rows = self.db.query(_SELECT + "WHERE e.id = ? ORDER BY p.number", (exam_id,))
         return [self._result(row) for row in rows]
+
+    def attempts(self, exams: Sequence[Exam]) -> list[Attempt]:
+        """Mọi người dự của các đợt, kể cả người chưa nộp phiếu."""
+        by_id = {exam.id: exam for exam in exams}
+        rows = self.db.query(_SELECT + "ORDER BY e.exam_date, e.id, p.number")
+        return [
+            Attempt(row["soldier_id"], by_id[row["exam_id"]], self._result(row))
+            for row in rows
+            if row["exam_id"] in by_id
+        ]
 
     def result(self, paper_id: int) -> Result:
         return self._result(self.db.query(_SELECT + "WHERE p.id = ?", (paper_id,))[0])

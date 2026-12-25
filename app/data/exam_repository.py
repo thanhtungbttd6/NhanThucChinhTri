@@ -26,7 +26,6 @@ from app.core.roster import Soldier
 from app.core.vietnamese import normalize_text
 from app.data.database import Database
 
-DEFAULT_THRESHOLDS = "8,7,5"  # mức giỏi, khá, đạt
 _UID_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # bỏ I, O, 0, 1 vì dễ đọc nhầm
 
 
@@ -56,6 +55,16 @@ class ExamRepository:
             )
             for row in rows
         ]
+
+    def thresholds(self) -> Thresholds:
+        """Mức điểm trong Cài đặt, áp dụng cho đợt tạo từ lúc này."""
+        text = self.db.get_setting("thresholds")
+        return Thresholds.parse(text) if text else Thresholds()
+
+    def set_thresholds(self, value: Thresholds) -> None:
+        if value.errors():
+            raise ValueError(value.errors()[0])
+        self.db.set_setting("thresholds", value.text())
 
     def count(self) -> int:
         return self.db.query("SELECT COUNT(*) AS n FROM exams")[0]["n"]
@@ -95,7 +104,7 @@ class ExamRepository:
                     item.exam_date.isoformat(),
                     item.minutes,
                     item.question_count,
-                    DEFAULT_THRESHOLDS,
+                    self.thresholds().text(),
                 ),
             ).lastrowid
             copies = []

@@ -16,8 +16,8 @@ FEATURES = (
     ("pdf", "Tạo câu hỏi từ PDF", "Gợi ý câu hỏi từ bài giảng", False),
     ("exam", "Đợt kiểm tra", "Tạo đề, in đề và phiếu trả lời", True),
     ("scan", "Chấm phiếu", "Chấm tự động từ ảnh phiếu tô", True),
-    ("stats", "Thống kê", "Tỷ lệ giỏi, khá, đạt, không đạt", False),
-    ("settings", "Cài đặt", "Mức điểm, đơn vị, sao lưu", False),
+    ("stats", "Thống kê", "Tỷ lệ giỏi, khá, đạt, không đạt", True),
+    ("settings", "Cài đặt", "Mức điểm, đơn vị, sao lưu", True),
 )
 WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật")
 

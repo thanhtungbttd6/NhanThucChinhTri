@@ -23,6 +23,14 @@ DANGER = "#B3402E"
 DANGER_SOFT = "#FAEAE6"
 WARNING = "#8A5A00"
 WARNING_SOFT = "#FBF1DA"
+# Màu trong biểu đồ. Bốn mức xếp loại đã thử phân biệt được với người mù màu.
+CHART_GRADES = {
+    "excellent": "#14754F",
+    "good": "#6DB98D",
+    "passed": "#E2A02F",
+    "failed": "#B3402E",
+}
+CHART_SOFT = "#F0C9B7"
 SHADOW = "#3A3428"
 
 FONT_FAMILY = "Be Vietnam Pro"
@@ -32,6 +40,8 @@ _STYLE = f"""
 QWidget#window {{ background: {BACKGROUND}; }}
 QLabel {{ background: transparent; }}
 QLabel[role="display"] {{ font-size: 32px; font-weight: 700; }}
+QLabel[role="figure"] {{ font-size: 48px; font-weight: 700; }}
+QLabel[role="number"] {{ font-size: 24px; font-weight: 600; }}
 QLabel[role="title"] {{ font-size: 22px; font-weight: 700; }}
 QLabel[role="heading"] {{ font-size: 17px; font-weight: 600; }}
 QLabel[role="label"] {{ font-weight: 600; }}

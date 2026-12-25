@@ -106,7 +106,7 @@ class RowModel(QAbstractTableModel):
                 return self.columns[section][0]
             if role == Qt.ItemDataRole.TextAlignmentRole:
                 side = Qt.AlignmentFlag.AlignLeft
-                if section in (0, len(self.columns) - 1):
+                if section == 0 or self.columns[section][0] == "Thao tác":
                     side = Qt.AlignmentFlag.AlignHCenter
                 return side | Qt.AlignmentFlag.AlignVCenter
         return None

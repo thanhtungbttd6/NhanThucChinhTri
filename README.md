@@ -2,7 +2,7 @@
 
 Ứng dụng Windows chạy offline, giúp cán bộ cấp đại đội tổ chức kiểm tra trắc nghiệm nhận thức chính trị: soạn ngân hàng câu hỏi, in đề, chấm phiếu tô từ ảnh chụp, lưu kết quả từng quân nhân và thống kê.
 
-> **Trạng thái:** đã có màn hình chào, trang chủ, danh sách chiến sĩ, ngân hàng câu hỏi, đợt kiểm tra và chấm phiếu. Các chức năng còn lại đang được xây dựng.
+> **Trạng thái:** đã có màn hình chào, trang chủ, danh sách chiến sĩ, ngân hàng câu hỏi, đợt kiểm tra, chấm phiếu, thống kê và cài đặt. Phần tạo câu hỏi từ PDF đang được xây dựng.
 
 ## Quy trình sử dụng
 
@@ -23,8 +23,8 @@
 | Đợt kiểm tra | Danh sách các đợt; chọn người dự, số câu (5–60), số mã đề (1–8), tỷ lệ chủ đề và mức độ; xuất PDF đề, phiếu trả lời có tên từng người và đáp án |
 | Chấm phiếu | Nhập nhiều ảnh hoặc PDF một lần, tự nhận người qua mã QR, chấm và xếp loại; sửa ô tô ngay trên ảnh; nhập tay khi thiếu ảnh |
 | Quân nhân | Danh sách đại đội theo trung đội, tiểu đội; lịch sử từng người |
-| Thống kê | Tỷ lệ giỏi, khá, đạt, không đạt; so sánh trung đội, chuyên đề, các đợt |
-| Cài đặt | Mức điểm xếp loại, tên đơn vị, mật khẩu, sao lưu và phục hồi |
+| Thống kê | Tỷ lệ giỏi, khá, đạt, không đạt; so sánh đơn vị, chủ đề, mức độ và các đợt; câu hay sai; lịch sử từng người; báo cáo Excel |
+| Cài đặt | Mức điểm xếp loại, tên đơn vị, âm thanh, sao lưu và phục hồi |
 
 Câu hỏi tạo từ PDF dựa trên quy tắc (điền khuyết, mốc thời gian, định nghĩa), không dùng AI trên mạng. Câu nháp **phải được cán bộ duyệt** mới vào ngân hàng. PDF chỉ gồm ảnh quét chưa được hỗ trợ.
 
@@ -58,7 +58,7 @@ git pull
 .\chay.bat
 ```
 
-Dữ liệu nằm trong `%LOCALAPPDATA%\NhanThucChinhTri`. Thư mục `backups` ở đó giữ bản sao của 10 ngày dùng gần nhất.
+Dữ liệu nằm trong `%LOCALAPPDATA%\NhanThucChinhTri`. Thư mục `backups` ở đó giữ bản sao (không kèm ảnh phiếu) của 10 ngày dùng gần nhất. Muốn có bản đầy đủ kèm ảnh, dùng **Cài đặt > Sao lưu ngay**.
 
 Để thử nhanh phần nhập Excel, dùng `samples/danh-sach-chien-si-gia.xlsx`. Toàn bộ tên trong tệp là giả.
 

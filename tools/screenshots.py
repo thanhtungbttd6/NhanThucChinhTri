@@ -40,6 +40,7 @@ from app.ui.pages.question_dialogs import (  # noqa: E402
 )
 from app.ui.pages.scan_dialogs import AssignDialog, ResultDialog  # noqa: E402
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog  # noqa: E402
+from app.ui.pages.stats_dialogs import PersonDialog, QuestionStatDialog  # noqa: E402
 from app.ui.window import MainWindow  # noqa: E402
 
 app = QApplication([])
@@ -219,6 +220,29 @@ page._set_busy(True)
 page._advance(12)
 shot("46-dang-doc")
 page._set_busy(False)
+rng = np.random.default_rng(3)
+for older in page._exams[1:]:
+    for paper in page.exams.papers(older.id)[:-4]:
+        key, skill = page.repo.key(paper.id), rng.uniform(0.35, 1.05)
+        answers = [k if rng.random() < skill else str(rng.choice(list("ABCD"))) for k in key]
+        page.repo.save(paper.id, "".join(answers))
+page = window.stats
+window.show_page(page)
+shot("50-thong-ke")
+page.select_exam(page._exams[-1].id)
+page.overview.verticalScrollBar().setValue(10_000)
+shot("51-thong-ke-cuoi-trang")
+page.show_view(1)
+shot("52-cau-hay-sai")
+page.show_view(2)
+shot("53-tung-nguoi")
+dialog_shot("54-lich-su", PersonDialog(page, page.people.model.rows[0]))
+dialog_shot("55-lua-chon", QuestionStatDialog(page, page.questions.model.rows[0]))
+page = window.settings
+window.show_page(page)
+shot("60-cai-dat")
+page.steppers["good"].set_value(9)
+shot("61-cai-dat-loi")
 window.show_page(window.home)
 window.home.cards["soldiers"].setFocus(Qt.FocusReason.TabFocusReason)
 shot("12-trang-chu")

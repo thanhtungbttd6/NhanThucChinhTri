@@ -2,6 +2,7 @@
 
 from collections import Counter
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QRectF, QStandardPaths, Qt, QThread, Signal
@@ -30,6 +31,7 @@ from app.core.grading import (
     grade_counts,
     read_marks,
 )
+from app.core.statistics import format_percent
 from app.core.vietnamese import contains_words, name_key, text_key
 from app.sheet import layout as sl
 from app.sheet.reader import SheetScan, load_pages, read_sheet
@@ -367,8 +369,7 @@ class ScanPage(QWidget):
             passed = done - counts["failed"]
             text = f"Đã chấm {done} trên {len(self._all)} người"
             if done:
-                share = f"{passed * 100 / done:.1f}".rstrip("0").rstrip(".").replace(".", ",")
-                text += f", tỷ lệ đạt {share}%"
+                text += f", tỷ lệ đạt {format_percent(Fraction(passed, done))}"
             self.status.setText(text if has_exam else "")
 
     def _toggle_filter(self, key: str) -> None:
@@ -476,6 +477,11 @@ class ScanPage(QWidget):
     def _stop(self) -> None:
         self._job.requestInterruption()
         self.stop_button.setEnabled(False)
+
+    @property
+    def busy(self) -> bool:
+        """Đang đọc ảnh ở luồng nền."""
+        return self._job is not None
 
     def wait_for_job(self) -> None:
         """Dừng luồng đọc ảnh trước khi đóng phần mềm."""

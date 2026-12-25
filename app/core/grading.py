@@ -33,6 +33,15 @@ class Thresholds:
         """Đọc dạng lưu trong dữ liệu: "8,7,5" hoặc "8.5,7,5"."""
         return cls(*(Fraction(part) for part in text.split(",")))
 
+    def text(self) -> str:
+        """Dạng lưu trong dữ liệu, đọc lại được bằng `parse`."""
+        return ",".join(str(value) for value in (self.excellent, self.good, self.passed))
+
+    def errors(self) -> list[str]:
+        if not 0 < self.passed < self.good < self.excellent <= 10:
+            return ["Mức giỏi phải cao hơn khá, khá cao hơn đạt, đạt lớn hơn 0"]
+        return []
+
     def grade(self, score: Fraction) -> str:
         """Xếp loại theo điểm chưa làm tròn."""
         if score >= self.excellent:

@@ -24,6 +24,7 @@ app/core/        nghiệp vụ thuần Python: tạo đề, chấm điểm, th�
 app/data/        SQLite: schema, migration, truy vấn
 app/sheet/       bố cục phiếu, in phiếu, đọc phiếu từ ảnh
 app/importers/   Excel, Word, PDF
+app/exporters/   báo cáo Excel
 app/ui/          cửa sổ, trang, thành phần dùng chung, theme.py
 assets/          phông chữ, icon SVG, hình minh họa
 samples/         tệp mẫu, dữ liệu giả
@@ -40,6 +41,8 @@ tests/
 - Mức giỏi, khá, đạt đọc từ cài đặt (tạm đặt 8, 7, 5), không viết cứng trong mã. Mỗi đợt lưu lại mức điểm lúc thi, nên đổi cài đặt không làm đổi kết quả cũ.
 - Khi sinh đề, lưu nguyên văn câu hỏi, thứ tự phương án và đáp án vào đợt đó. Sửa ngân hàng không ảnh hưởng đề đã sinh.
 - Tỷ lệ đạt = số người đạt ÷ số người đã thi. Người vắng thống kê riêng.
+- Thống kê chỉ tính phiếu `confirmed = 1`. Câu hỏi đếm theo phương án gốc, không theo chữ cái in trên từng mã đề.
+- Phục hồi: kiểm tra bản sao ở thư mục tạm, lưu dữ liệu hiện tại vào `backups`, rồi mới thay.
 - Thi lại tạo bài mới, không ghi đè. Nhập trùng phiếu thì hỏi, không tự thay.
 
 - Mỗi đợt rút một bộ câu, các mã đề chỉ đảo thứ tự câu và phương án. Tỷ lệ chủ đề và mức độ phải khớp chính xác; không ghép được thì báo, không tự hạ yêu cầu.
@@ -83,6 +86,7 @@ Hiện đại, nghiêm túc, dễ đọc, không trang trí thừa.
 
 - Bảng dùng `table.RowModel`, `RowDelegate`, `RowTable`, `EmptyState`; biểu mẫu, xem trước Excel và danh mục tên dùng `forms.py`.
 - Dùng lại thành phần có sẵn: `widgets.button`, `Panel`, `FeatureCard`, `PageHeader`; `dialogs.inform`, `confirm`, `toast`, `OverlayDialog`. Không dùng `QMessageBox` khi cửa sổ chính đã mở.
+- Biểu đồ nằm trong `charts.py`, màu mức xếp loại là `theme.CHART_GRADES`, có chú thích và số liệu khi rê chuột.
 - Bóng đổ vẽ qua `paint_card`, không dùng `QGraphicsDropShadowEffect` (làm mờ chữ và chậm).
 - Âm thanh gọi qua `sound.play`; hộp thoại và nút đã tự phát tiếng. Chỉ có tiếng trên Windows (`winsound`).
 

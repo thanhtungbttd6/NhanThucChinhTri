@@ -701,6 +701,10 @@ class ExamEditorPage(QWidget):
     def step(self) -> int:
         return self.stack.currentIndex()
 
+    def discard(self) -> None:
+        """Bỏ đợt đang tạo dở vì dữ liệu vừa được thay bằng bản sao lưu."""
+        self._draft = False
+
     def on_show(self) -> None:
         keep = self._draft
         if not keep:

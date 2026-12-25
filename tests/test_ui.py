@@ -431,3 +431,81 @@ def test_sound_files_exist():
     from app.paths import ASSETS
 
     assert all((ASSETS / "sounds" / f"{name}.wav").is_file() for name in sound.NAMES)
+
+
+# --- Thống kê và cài đặt ---
+
+
+@pytest.fixture
+def graded(window, scan):
+    """Đợt có 12 người, hai người đã chấm: một đúng hết, một sai hết."""
+    first, second = scan.repo.results(scan.exam_id)[:2]
+    key = scan.repo.key(first.id)
+    scan.repo.save(first.id, key)
+    scan.repo.save(second.id, "-" * len(key))
+    return window
+
+
+@pytest.fixture
+def stats(graded):
+    page = graded.stats
+    graded.show_page(page)
+    return page
+
+
+def test_stats_without_results_points_to_next_step(window):
+    window.show_page(window.stats)
+    assert window.stats.content.currentWidget() is window.stats.empty
+    assert not window.stats.export_button.isEnabled()
+    QTest.mouseClick(window.stats.go_button, Qt.MouseButton.LeftButton)
+    assert window.stack.currentWidget() is window.exams
+
+
+def test_stats_views(stats, tmp_path, monkeypatch):
+    assert stats.overview.numbers["done"].text() == "2/12"
+    assert stats.overview.numbers["rate"].text() == "50%"
+    stats.show_view(1)
+    rates = [s.rate for s in stats.questions.model.rows]
+    assert len(rates) == stats.exam.question_count and rates == sorted(rates)
+    stats.show_view(2)
+    assert len(stats.people.model.rows) == 12
+    stats.search.setText("khong co ai")
+    assert stats.people.stack.currentWidget() is stats.people.empty
+    stats.search.clear()
+    for column in range(1, 8):
+        stats.people.sort_by(column)
+        stats.people.sort_by(column)
+    asked = []
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: asked.append(a[2]) and False)
+    stats.save_report(tmp_path / "b.xlsx")
+    assert asked == ["Đã lưu báo cáo"] and (tmp_path / "b.xlsx").exists()
+
+
+def test_settings_marks_apply_to_new_exams_only(graded):
+    page = graded.settings
+    graded.show_page(page)
+    page.steppers["good"].set_value(9)
+    assert page.marks_error.text() and not page.marks_button.isEnabled()
+    page.steppers["excellent"].set_value(9.5)
+    assert not page.marks_error.text()
+    page.save_marks()
+    assert page.exams.thresholds().text() == "19/2,9,5"
+    assert page.exams.exams()[0].thresholds.text() == "8,7,5"
+    page.unit.setText("  Đại đội   giả ")
+    page.save_unit()
+    assert graded.db.get_setting("exam_unit") == "Đại đội giả"
+
+
+def test_settings_backup_and_restore(graded, tmp_path, monkeypatch):
+    page = graded.settings
+    graded.show_page(page)
+    shown = []
+    monkeypatch.setattr(dialogs, "inform", lambda *a, **k: shown.append(a[2]))
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: True)
+    page.save_to(tmp_path / "luu.zip")
+    graded.soldiers.repo.delete([s.id for s in graded.soldiers.repo.soldiers()])
+    page.restore_from(tmp_path / "luu.zip")
+    assert shown == ["Đã sao lưu", "Đã phục hồi dữ liệu"]
+    assert graded.soldiers.repo.count() == 12
+    page.restore_from(tmp_path / "khong-co.zip")
+    assert shown[-1] == "Không phục hồi được"

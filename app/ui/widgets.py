@@ -1,8 +1,11 @@
 """Thành phần dùng chung: nút, mặt thẻ đổ bóng, thẻ chức năng, nhãn."""
 
+from fractions import Fraction
+
 from PySide6.QtCore import (
     Property,
     QEasingCurve,
+    QLocale,
     QPropertyAnimation,
     QRectF,
     QSize,
@@ -12,6 +15,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QDoubleSpinBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -273,6 +277,39 @@ class Stepper(QWidget):
 
     def set_value(self, value: int) -> None:
         self.box.setValue(value)
+
+
+class ScoreStepper(QWidget):
+    """Ô nhập điểm từ 0 đến 10, mỗi lần bấm tăng hoặc giảm 0,5."""
+
+    changed = Signal()
+
+    def __init__(self, name: str, value: Fraction):
+        super().__init__()
+        self.box = QDoubleSpinBox()
+        self.box.setLocale(QLocale(QLocale.Language.Vietnamese))
+        self.box.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+        self.box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.box.setAccessibleName(name)
+        self.box.setDecimals(1)
+        self.box.setRange(0, 10)
+        self.box.setSingleStep(0.5)
+        self.box.setFixedWidth(84)
+        self.set_value(value)
+        self.box.valueChanged.connect(lambda: self.changed.emit())
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+        layout.addWidget(button("", "minus", "icon", self.box.stepDown, f"Giảm {name.lower()}"))
+        layout.addWidget(self.box)
+        layout.addWidget(button("", "plus", "icon", self.box.stepUp, f"Tăng {name.lower()}"))
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+
+    def value(self) -> Fraction:
+        return Fraction(round(self.box.value() * 10), 10)
+
+    def set_value(self, value: Fraction) -> None:
+        self.box.setValue(float(value))
 
 
 class PageHeader(QWidget):

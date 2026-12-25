@@ -54,17 +54,17 @@ def fill_filter(box: QComboBox, title: str, items: list[tuple]) -> None:
 # --- Tệp Excel ---
 
 
-def _documents() -> str:
+def documents() -> str:
     return QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
 
 
 def pick_excel(parent: QWidget) -> Path | None:
-    path, _ = QFileDialog.getOpenFileName(parent, "Chọn tệp Excel", _documents(), EXCEL_FILTER)
+    path, _ = QFileDialog.getOpenFileName(parent, "Chọn tệp Excel", documents(), EXCEL_FILTER)
     return Path(path) if path else None
 
 
 def save_template(parent: QWidget, file_name: str, write: Callable[[Path], None]) -> None:
-    start = str(Path(_documents()) / file_name)
+    start = str(Path(documents()) / file_name)
     path, _ = QFileDialog.getSaveFileName(parent, "Lưu biểu mẫu", start, EXCEL_FILTER)
     if not path:
         return

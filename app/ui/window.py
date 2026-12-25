@@ -23,7 +23,9 @@ from app.ui.pages.exams import ExamsPage
 from app.ui.pages.home import FEATURES, HomePage
 from app.ui.pages.questions import QuestionsPage
 from app.ui.pages.scan import ScanPage
+from app.ui.pages.settings import SettingsPage
 from app.ui.pages.soldiers import SoldiersPage
+from app.ui.pages.stats import StatsPage
 from app.ui.pages.welcome import WelcomePage
 
 
@@ -48,12 +50,17 @@ class MainWindow(QWidget):
         self.questions = QuestionsPage(questions)
         self.exams = ExamsPage(exams)
         self.exam_editor = ExamEditorPage(database, exams, questions, roster)
-        self.scan = ScanPage(exams, ResultRepository(database))
+        results = ResultRepository(database)
+        self.scan = ScanPage(exams, results)
+        self.stats = StatsPage(exams, results)
+        self.settings = SettingsPage(database, exams, lambda: self.scan.busy)
         self._features = {
             "soldiers": self.soldiers,
             "questions": self.questions,
             "exam": self.exams,
             "scan": self.scan,
+            "stats": self.stats,
+            "settings": self.settings,
         }
         self.stack = QStackedWidget()
         layout = QVBoxLayout(self)
@@ -72,6 +79,9 @@ class MainWindow(QWidget):
         self.exams.create.connect(lambda: self.show_page(self.exam_editor))
         self.exams.grade.connect(self._grade_exam)
         self.scan.open_exams.connect(lambda: self.show_page(self.exams))
+        self.stats.open_scan.connect(self._grade_exam)
+        self.stats.open_exams.connect(lambda: self.show_page(self.exams))
+        self.settings.restored.connect(self.exam_editor.discard)
         self.exam_editor.back.connect(lambda: self.show_page(self.exams))
         self.exam_editor.created.connect(self._exam_created)
         self.exam_editor.open_questions.connect(lambda: self.show_page(self.questions))
