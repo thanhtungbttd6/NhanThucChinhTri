@@ -47,6 +47,7 @@ tests/
 
 - Mỗi đợt rút một bộ câu, các mã đề chỉ đảo thứ tự câu và phương án. Tỷ lệ chủ đề và mức độ phải khớp chính xác; không ghép được thì báo, không tự hạ yêu cầu.
 - Câu hỏi: 4 phương án, 1 đáp án đúng, 3 mức độ (Nhận biết, Thông hiểu, Vận dụng). Câu mẫu và câu nhập Excel vào ở trạng thái `draft`; mọi câu mẫu phải có nguồn.
+- Câu từ PDF: `core/lecture.py` dọn chữ, `core/drafting.py` tạo câu nháp. Đáp án và câu dẫn phải là nguyên văn trong tài liệu; tài liệu không ghi đáp án thì để trống, không đoán.
 - Danh sách chiến sĩ: chỉ họ tên và đơn vị là bắt buộc. Tên xếp theo tên gọi trước; cấp bậc xếp theo quân hàm. Nhập Excel bỏ qua dòng lỗi, báo số dòng, không nhập trùng họ tên và quê quán trong cùng đơn vị.
 - Khi đã có bảng bài làm: không xóa hẳn chiến sĩ có lịch sử kiểm tra, chỉ ẩn khỏi danh sách.
 

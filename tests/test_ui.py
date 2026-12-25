@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from fake_lecture import write_lecture
 from fake_photos import DPI, answered_photo, photograph, printed, save, shade
 from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
@@ -13,6 +14,7 @@ from app.sheet import layout as sl
 from app.ui import dialogs, sound
 from app.ui.pages import soldiers as soldiers_module
 from app.ui.pages.exam_dialogs import ExamViewDialog, ExportDialog
+from app.ui.pages.pdf import DraftDialog, PageDialog
 from app.ui.pages.question_dialogs import QuestionDialog, QuestionViewDialog
 from app.ui.pages.scan_dialogs import AssignDialog, ResultDialog
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog
@@ -509,3 +511,55 @@ def test_settings_backup_and_restore(graded, tmp_path, monkeypatch):
     assert graded.soldiers.repo.count() == 12
     page.restore_from(tmp_path / "khong-co.zip")
     assert shown[-1] == "Không phục hồi được"
+
+
+# --- Tạo câu hỏi từ PDF ---
+
+
+def test_pdf_page_reads_edits_and_saves(window, tmp_path, monkeypatch):
+    path = tmp_path / "bai.pdf"
+    write_lecture(path)
+    page = window.pdf
+    window.show_page(page)
+    loop = QEventLoop()
+    page.start(path)
+    page._job.finished.connect(loop.quit)
+    QTimer.singleShot(20_000, loop.quit)
+    loop.exec()
+    QApplication.processEvents()
+    assert page.pages.currentWidget() is page.review
+    total = len(page._drafts)
+    assert len(page.delegate.checked) == 3  # các câu soạn sẵn có đáp án
+    page.save()
+    assert window.questions.repo.count() == 0  # chưa chọn chủ đề
+    page.topic.hidePopup()
+    page.topic.setCurrentIndex(6)
+    page.toggle(4)
+    dialog = DraftDialog(page, page.repo, page.current, page.topic.currentText())
+    dialog.content.setPlainText("Câu đã sửa?")
+    dialog.save()
+    assert dialog.result_item.content == "Câu đã sửa?" and dialog.result_item.topic
+    PageDialog(page, path, 2).deleteLater()
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: False)
+    page.save()
+    saved = window.questions.repo.questions()
+    assert len(saved) == 4 and {q.topic for q in saved} == {"Quân khu 3"}
+    assert not any(q.approved for q in saved)
+    assert len(page._drafts) == total - 4 and not page.save_button.isEnabled()
+    page.show_lecture(page.lecture)  # mở lại tệp: câu đã lưu không hiện nữa
+    assert len(page._drafts) == total - 4
+
+
+def test_pdf_page_reports_bad_file(window, tmp_path, monkeypatch):
+    shown = []
+    monkeypatch.setattr(dialogs, "inform", lambda *a, **k: shown.append(a[2]))
+    page = window.pdf
+    window.show_page(page)
+    page.start(tmp_path / "khong-co.pdf")
+    loop = QEventLoop()
+    page._job.finished.connect(loop.quit)
+    QTimer.singleShot(10_000, loop.quit)
+    loop.exec()
+    QApplication.processEvents()
+    assert shown == ["Không đọc được tài liệu"]
+    assert page.pages.currentWidget() is page.empty and page.pick_button.isEnabled()

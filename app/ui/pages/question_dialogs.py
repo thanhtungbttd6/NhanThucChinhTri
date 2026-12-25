@@ -262,7 +262,7 @@ class QuestionDialog(OverlayDialog):
             row.addWidget(edit, 1)
             form.addLayout(row)
             self.options.append(edit)
-        if question:
+        if question and question.answer:
             self.choices.button(LETTERS.index(question.answer)).setChecked(True)
         self.explanation = self._text_box(
             form, "Giải thích", question.explanation if question else ""
@@ -348,13 +348,16 @@ class QuestionDialog(OverlayDialog):
             text = "Ngân hàng đã có câu hỏi với nội dung này."
             if not dialogs.confirm(self, "warning", "Trùng câu hỏi", text, "Vẫn lưu", "Xem lại"):
                 return
-        status = APPROVED if self.approved.isChecked() else DRAFT
+        self.store(item, APPROVED if self.approved.isChecked() else DRAFT)
+        self.accept()
+
+    def store(self, item: QuestionInput, status: str) -> None:
+        """Ghi câu hỏi vào ngân hàng."""
         if self.question:
             self.repo.update(self.question.id, item, status)
             self.saved_id = self.question.id
         else:
             self.saved_id = self.repo.add(item, status)
-        self.accept()
 
 
 class TopicsDialog(NamesDialog):

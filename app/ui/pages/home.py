@@ -13,7 +13,7 @@ from app.ui.widgets import FeatureCard, SoundButton, label
 FEATURES = (
     ("soldiers", "Danh sách chiến sĩ", "Hồ sơ, tìm kiếm, nhập từ Excel", True),
     ("questions", "Ngân hàng câu hỏi", "Soạn, phân loại, duyệt câu", True),
-    ("pdf", "Tạo câu hỏi từ PDF", "Gợi ý câu hỏi từ bài giảng", False),
+    ("pdf", "Tạo câu hỏi từ PDF", "Gợi ý câu hỏi từ bài giảng", True),
     ("exam", "Đợt kiểm tra", "Tạo đề, in đề và phiếu trả lời", True),
     ("scan", "Chấm phiếu", "Chấm tự động từ ảnh phiếu tô", True),
     ("stats", "Thống kê", "Tỷ lệ giỏi, khá, đạt, không đạt", True),

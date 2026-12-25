@@ -1,7 +1,7 @@
 """Tạo đợt kiểm tra qua 3 bước: thông tin, người tham gia, cấu trúc đề."""
 
 from PySide6.QtCore import QDate, QEvent, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QCheckBox,
     QDateEdit,
@@ -36,7 +36,15 @@ from app.core.roster import Soldier, SoldierFilter, filter_soldiers, sort_soldie
 from app.ui import dialogs, icons, theme
 from app.ui.forms import set_invalid
 from app.ui.levels import LEVEL_COLORS, paint_level_bar
-from app.ui.table import EmptyState, RowDelegate, RowModel, RowTable, paint_pill, paint_text
+from app.ui.table import (
+    EmptyState,
+    RowDelegate,
+    RowModel,
+    RowTable,
+    paint_check,
+    paint_pill,
+    paint_text,
+)
 from app.ui.widgets import SHADOW_MARGIN, PageHeader, Panel, Stepper, button, label
 
 STEPS = ("Thông tin", "Người tham gia", "Cấu trúc đề")
@@ -152,13 +160,7 @@ class PeopleDelegate(RowDelegate):
     def paint_cell(self, painter: QPainter, option, index, soldier: Soldier) -> None:
         area = option.rect.adjusted(12, 0, -8, 0)
         if index.column() == CHECK:
-            box = QRectF(area.left(), area.center().y() - 10, 21, 21)
-            on = soldier.id in self.checked
-            painter.setPen(QPen(QColor(theme.MOSS if on else theme.BORDER_STRONG), 1.2))
-            painter.setBrush(QColor(theme.MOSS if on else theme.SURFACE))
-            painter.drawRoundedRect(box, 6, 6)
-            if on:
-                icons.paint_icon(painter, "check", box.adjusted(3, 3, -3, -3), theme.SURFACE)
+            paint_check(painter, area, soldier.id in self.checked)
         elif index.column() == UNIT:
             paint_pill(painter, area, index.data(), theme.MOSS, theme.MOSS_SOFT)
         else:

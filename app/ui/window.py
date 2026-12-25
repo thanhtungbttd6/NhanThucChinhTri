@@ -21,6 +21,7 @@ from app.ui import dialogs, sound
 from app.ui.pages.exam_editor import ExamEditorPage
 from app.ui.pages.exams import ExamsPage
 from app.ui.pages.home import FEATURES, HomePage
+from app.ui.pages.pdf import PdfPage
 from app.ui.pages.questions import QuestionsPage
 from app.ui.pages.scan import ScanPage
 from app.ui.pages.settings import SettingsPage
@@ -48,6 +49,7 @@ class MainWindow(QWidget):
         self.home = HomePage(roster, questions, exams)
         self.soldiers = SoldiersPage(roster)
         self.questions = QuestionsPage(questions)
+        self.pdf = PdfPage(questions)
         self.exams = ExamsPage(exams)
         self.exam_editor = ExamEditorPage(database, exams, questions, roster)
         results = ResultRepository(database)
@@ -57,6 +59,7 @@ class MainWindow(QWidget):
         self._features = {
             "soldiers": self.soldiers,
             "questions": self.questions,
+            "pdf": self.pdf,
             "exam": self.exams,
             "scan": self.scan,
             "stats": self.stats,
@@ -85,12 +88,14 @@ class MainWindow(QWidget):
         self.exam_editor.back.connect(lambda: self.show_page(self.exams))
         self.exam_editor.created.connect(self._exam_created)
         self.exam_editor.open_questions.connect(lambda: self.show_page(self.questions))
+        self.pdf.open_questions.connect(lambda: self.show_page(self.questions))
         self.exam_editor.open_soldiers.connect(lambda: self.show_page(self.soldiers))
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, self._escape)
         self.welcome.on_show()
 
     def closeEvent(self, event) -> None:
         self.scan.wait_for_job()
+        self.pdf.wait_for_job()
         super().closeEvent(event)
 
     def _escape(self) -> None:

@@ -14,7 +14,7 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QColor, QPainter, QTextLayout
+from PySide6.QtGui import QColor, QPainter, QPen, QTextLayout
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
@@ -56,6 +56,16 @@ def paint_two_lines(painter: QPainter, area: QRect, text: str) -> None:
     for index, line in enumerate(lines):
         row = QRect(area.left(), top + index * height, area.width(), height)
         painter.drawText(row, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, line)
+
+
+def paint_check(painter: QPainter, area: QRect, on: bool) -> None:
+    """Ô chọn ở đầu dòng."""
+    box = QRectF(area.left(), area.center().y() - 10, 21, 21)
+    painter.setPen(QPen(QColor(theme.MOSS if on else theme.BORDER_STRONG), 1.2))
+    painter.setBrush(QColor(theme.MOSS if on else theme.SURFACE))
+    painter.drawRoundedRect(box, 6, 6)
+    if on:
+        icons.paint_icon(painter, "check", box.adjusted(3, 3, -3, -3), theme.SURFACE)
 
 
 def paint_pill(

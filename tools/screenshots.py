@@ -17,6 +17,7 @@ width, height, scale = (sys.argv[2:5] + ["1366", "728", "1"][len(sys.argv[2:5]) 
 os.environ["QT_SCALE_FACTOR"] = scale
 
 import numpy as np  # noqa: E402
+from fake_lecture import write_lecture  # noqa: E402
 from fake_photos import answered_photo  # noqa: E402
 from make_sample import people  # noqa: E402
 from PySide6.QtCore import QPoint, Qt  # noqa: E402
@@ -28,10 +29,12 @@ from app.core.grading import read_marks  # noqa: E402
 from app.core.questions import APPROVED  # noqa: E402
 from app.core.roster import SoldierInput  # noqa: E402
 from app.data.database import Database  # noqa: E402
+from app.importers.lecture_pdf import read_lecture  # noqa: E402
 from app.importers.question_excel import QuestionRow, sample_questions  # noqa: E402
 from app.sheet.reader import read_sheet  # noqa: E402
 from app.ui import dialogs, sound, theme  # noqa: E402
 from app.ui.pages.exam_dialogs import ExamViewDialog, ExportDialog  # noqa: E402
+from app.ui.pages.pdf import DraftDialog, PageDialog  # noqa: E402
 from app.ui.pages.question_dialogs import (  # noqa: E402
     QuestionDialog,
     QuestionImportDialog,
@@ -243,6 +246,16 @@ window.show_page(page)
 shot("60-cai-dat")
 page.steppers["good"].set_value(9)
 shot("61-cai-dat-loi")
+page = window.pdf
+window.show_page(page)
+shot("70-pdf-trong")
+lecture = Path(folder.name) / "bai-giang-gia.pdf"
+write_lecture(lecture)
+page.show_lecture(read_lecture(lecture))
+page.table.selectRow(5)
+shot("71-pdf-goi-y")
+dialog_shot("72-pdf-trang-nguon", PageDialog(page, lecture, 1))
+dialog_shot("73-pdf-sua", DraftDialog(page, page.repo, page.current, ""))
 window.show_page(window.home)
 window.home.cards["soldiers"].setFocus(Qt.FocusReason.TabFocusReason)
 shot("12-trang-chu")
