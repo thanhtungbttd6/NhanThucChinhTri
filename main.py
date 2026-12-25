@@ -48,14 +48,20 @@ def main() -> int:
 
     window = MainWindow(database)
 
+    reporting = False
+
     def report(kind, value, trace) -> None:
+        """Ghi nhật ký và báo một lần, kể cả khi lỗi lặp lại lúc hộp thoại đang mở."""
+        nonlocal reporting
         logging.error("Lỗi chưa xử lý", exc_info=(kind, value, trace))
-        dialogs.inform(
-            window,
-            "error",
-            "Có lỗi xảy ra",
-            f"Thao tác vừa rồi chưa hoàn tất. Chi tiết được ghi trong:\n{folder / 'app.log'}",
-        )
+        if reporting:
+            return
+        reporting = True
+        text = "Dữ liệu đã lưu vẫn còn nguyên. Chi tiết lỗi được ghi trong:"
+        try:
+            dialogs.inform(window, "error", "Có lỗi xảy ra", f"{text}\n{folder / 'app.log'}")
+        finally:
+            reporting = False
 
     sys.excepthook = report
     window.showMaximized()

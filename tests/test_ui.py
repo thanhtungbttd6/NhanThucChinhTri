@@ -1,10 +1,13 @@
+import sys
+
 import numpy as np
 import pytest
 from fake_lecture import write_lecture
 from fake_photos import DPI, answered_photo, photograph, printed, save, shade
-from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
+from PySide6.QtCore import QEvent, QEventLoop, QPoint, Qt, QTimer
+from PySide6.QtGui import QHelpEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 
 from app.core.roster import SoldierInput
 from app.data.database import Database
@@ -67,6 +70,27 @@ def test_home_cards_fit_without_clipping(window, width, columns):
     for card in window.home.cards.values():
         left = card.mapTo(window, QPoint(0, 0)).x()
         assert left >= 0 and left + card.width() <= width
+
+
+def test_hovering_empty_area_of_a_table(page, monkeypatch):
+    """Rê chuột vào vùng trống dưới dòng cuối từng làm phần mềm báo lỗi."""
+    errors = []
+    monkeypatch.setattr(sys, "excepthook", lambda *error: errors.append(error))
+    view = page.table.viewport()
+    last = page.table.visualRect(page.model.index(len(page.model.rows) - 1, 0))
+    for y in (last.center().y(), last.bottom() + 40):
+        for x in (20, view.width() - 30):
+            spot = QPoint(x, y)
+            event = QHelpEvent(QEvent.Type.ToolTip, spot, view.mapToGlobal(spot))
+            QApplication.sendEvent(view, event)
+    assert not errors
+
+
+def test_long_path_in_dialog_is_not_cut(window):
+    path = "C:\\Users\\nguoidung\\AppData\\Local\\NhanThucChinhTri\\backups\\app.log"
+    dialog = dialogs.MessageDialog(window, "error", "Có lỗi", path, "Đã hiểu")
+    text = next(w for w in dialog.findChildren(QLabel) if "app.log" in w.text())
+    assert text.minimumSizeHint().width() <= 430
 
 
 def test_search_filter_and_sort(page):

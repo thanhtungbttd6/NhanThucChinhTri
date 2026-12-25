@@ -1,5 +1,7 @@
 """Hộp thoại phủ mờ cửa sổ và thông báo nổi."""
 
+import re
+
 from PySide6.QtCore import (
     Property,
     QEasingCurve,
@@ -113,7 +115,8 @@ class MessageDialog(OverlayDialog):
         heading = label(title, "title", wrap=True)
         heading.setAlignment(center)
         self.body.addWidget(heading)
-        message = label(text, "muted", wrap=True)
+        # Cho phép xuống dòng trong đường dẫn dài, nếu không hai đầu sẽ bị cắt.
+        message = label(re.sub(r"([\\/])", "\\1\u200b", text), "muted", wrap=True)
         message.setAlignment(center)
         self.body.addWidget(message)
         self.body.addSpacing(8)

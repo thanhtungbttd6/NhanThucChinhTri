@@ -194,7 +194,8 @@ class RowDelegate(QStyledItemDelegate):
 
     def editorEvent(self, event, model, option, index) -> bool:
         if (
-            self._is_actions(index)
+            index.isValid()
+            and self._is_actions(index)
             and event.type() == QEvent.Type.MouseButtonRelease
             and event.button() == Qt.MouseButton.LeftButton
         ):
@@ -206,6 +207,9 @@ class RowDelegate(QStyledItemDelegate):
         return False
 
     def helpEvent(self, event, view, option, index) -> bool:
+        if not index.isValid():  # chuột ở vùng trống dưới dòng cuối
+            QToolTip.hideText()
+            return False
         text = index.data() or ""
         if self._is_actions(index):
             boxes = self._action_boxes(option.rect)
