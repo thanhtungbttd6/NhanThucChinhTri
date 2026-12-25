@@ -4,9 +4,10 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QEvent, QEventLoop, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -405,6 +406,33 @@ class PdfPage(QWidget):
         self.topic.blockSignals(False)
         self._refresh()
 
+    def reset(self) -> None:
+        """Về mặc định: chưa mở tài liệu nào."""
+        self.lecture = None
+        self._drafts = []
+        self.delegate.checked = set()
+        self._fill_kinds()
+        self.kind_box.setCurrentIndex(0)
+        self.topic.setCurrentIndex(-1)
+        self.table.restore()
+        self._apply()
+        self._show_empty()
+
+    def may_leave(self) -> bool:
+        if not self._job:
+            return self.may_discard()
+        text = "Phần mềm chưa đọc xong tài liệu này."
+        if not dialogs.confirm(
+            self, "leave", "Dừng đọc tài liệu?", text, "Dừng và rời trang", "Đọc tiếp"
+        ):
+            return False
+        if self._job:
+            self._stop()
+            while self._job:
+                QApplication.processEvents(QEventLoop.ProcessEventsFlag.WaitForMoreEvents)
+            return True
+        return self.may_discard()  # vừa đọc xong trong lúc hỏi
+
     def _show_empty(self) -> None:
         self.empty.set_text(
             "Chọn hoặc kéo thả tệp PDF, Word vào đây",
@@ -439,7 +467,7 @@ class PdfPage(QWidget):
         if not count:
             return True
         text = f"Còn {count} câu đã chọn nhưng chưa lưu vào ngân hàng."
-        return dialogs.confirm(self, "warning", "Bỏ các câu này?", text, "Bỏ", "Quay lại")
+        return dialogs.confirm(self, "leave", "Bỏ các câu này?", text, "Bỏ", "Quay lại")
 
     def start(self, path: Path) -> None:
         if self._job:

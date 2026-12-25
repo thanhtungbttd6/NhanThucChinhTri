@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from PySide6.QtCore import QRect, QRectF, QStandardPaths, Qt, QThread, Signal
+from PySide6.QtCore import QEventLoop, QRect, QRectF, QStandardPaths, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QFileDialog,
     QHBoxLayout,
@@ -293,6 +294,29 @@ class ScanPage(QWidget):
     @property
     def exam(self) -> Exam | None:
         return next((e for e in self._exams if e.id == self.exam_id), None)
+
+    def reset(self, exam_id: int | None = None) -> None:
+        """Về mặc định: đợt mới nhất hoặc đợt được chỉ định, không lọc."""
+        self.exam_id = exam_id
+        self._filter = None
+        self._sort = ("number", False)
+        self.table.show_sort(-1, False)
+        self.search.clear()
+        self.table.restore()
+
+    def may_leave(self) -> bool:
+        """Đang đọc ảnh thì hỏi. Chọn dừng thì vẫn xử lý xong các phiếu đã đọc rồi mới rời trang."""
+        if self._job:
+            text = "Còn ảnh chưa đọc. Các phiếu đã đọc vẫn được giữ lại."
+            if not dialogs.confirm(
+                self, "leave", "Dừng đọc ảnh phiếu?", text, "Dừng và rời trang", "Đọc tiếp"
+            ):
+                return False
+            if self._job:  # có thể đã đọc xong trong lúc hỏi
+                self._stop()
+            while self._job:
+                QApplication.processEvents(QEventLoop.ProcessEventsFlag.WaitForMoreEvents)
+        return True
 
     def on_show(self) -> None:
         self.reload()

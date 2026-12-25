@@ -74,7 +74,7 @@ def window_for(app):
 
     yield make
     for window in opened:
-        window.close()
+        window.force_close()
         window.db.close()
 
 
@@ -104,7 +104,7 @@ def test_switching_keeps_own_data(app, tmp_path, folder, monkeypatch):
     assert window.exams.repo.count() == 0
     session.switch(demo=True)
     assert len(made) == 1  # lần sau mở lại ngay, không tạo lại
-    session.window.close()
+    session.window.force_close()
     session.close()
 
 
@@ -120,5 +120,5 @@ def test_failed_demo_returns_to_own_data(app, tmp_path, monkeypatch):
     own.show()
     session.switch(demo=True)
     assert session.window is own and shown == ["Chưa tạo được dữ liệu mẫu"]
-    own.close()
+    own.force_close()
     session.close()

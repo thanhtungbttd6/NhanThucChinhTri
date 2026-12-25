@@ -85,6 +85,7 @@ Hiện đại, nghiêm túc, dễ đọc, không trang trí thừa.
 - Phông Be Vietnam Pro (giấy phép OFL), cỡ nội dung tối thiểu 14 px.
 - Icon SVG nét đều, cùng một bộ; không dùng emoji. Không chỉ dùng màu để phân biệt trạng thái.
 - Dùng được ở 1366×768 và ở tỷ lệ hiển thị Windows 125%, 150%.
+- Trang mở ra luôn ở trạng thái mặc định: `MainWindow.show_page` gọi `reset()`. Trang có việc dở khai báo `may_leave()` để hỏi trước khi rời đi hoặc đóng phần mềm.
 - Danh sách dài dùng `QAbstractTableModel`, không tạo widget cho từng dòng.
 
 - Bảng dùng `table.RowModel`, `RowDelegate`, `RowTable`, `EmptyState`; biểu mẫu, xem trước Excel và danh mục tên dùng `forms.py`.

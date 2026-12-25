@@ -242,7 +242,9 @@ class PeopleStep(QWidget):
             self.delegate.checked = (self.delegate.checked & ids) | (ids - known)
         else:
             self.delegate.checked = ids
+            self._sort = ("sub_unit", False)
             self.search.clear()
+            self.table.restore()
         while self.units.count():
             item = self.units.takeAt(0)
             if item.widget():
@@ -717,17 +719,26 @@ class ExamEditorPage(QWidget):
         self._draft = True
         if not keep:
             self.go(0)
+            self._start = self._choices()
         self._refresh()
 
-    def leave(self) -> None:
-        if self.info.name.text().strip() or self.step:
+    def _choices(self) -> tuple:
+        return self.exam_input(), {s.id for s in self.people.chosen()}
+
+    def may_leave(self) -> bool:
+        """Hỏi trước khi bỏ đợt đang tạo dở. Chưa đổi gì thì không hỏi."""
+        if self._draft and (self.step or self._choices() != self._start):
             text = "Các lựa chọn của đợt này chưa được lưu."
             if not dialogs.confirm(
-                self, "warning", "Bỏ đợt đang tạo?", text, "Bỏ đợt này", "Tạo tiếp"
+                self, "leave", "Bỏ đợt đang tạo?", text, "Bỏ đợt này", "Tạo tiếp"
             ):
-                return
+                return False
         self._draft = False
-        self.back.emit()
+        return True
+
+    def leave(self) -> None:
+        if self.may_leave():
+            self.back.emit()
 
     def go(self, step: int) -> None:
         if step > 0 and not self._has_name():

@@ -322,7 +322,9 @@ class PageHeader(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 0)
         layout.setSpacing(10)
-        layout.addWidget(button(back_text, "arrow-left", on_click=self.back.emit))
+        self._back_text = back_text
+        self.back_button = button(back_text, "arrow-left", on_click=self.back.emit)
+        layout.addWidget(self.back_button)
         texts = QVBoxLayout()
         texts.setSpacing(0)
         texts.addWidget(label(title, "title"))
@@ -333,3 +335,7 @@ class PageHeader(QWidget):
         for action in actions:
             layout.addWidget(action)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+
+    def set_back_text(self, text: str = "") -> None:
+        """Đổi chữ trên nút quay lại, để trống là về chữ ban đầu."""
+        self.back_button.setText(text or self._back_text)

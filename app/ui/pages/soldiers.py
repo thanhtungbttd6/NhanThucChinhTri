@@ -175,6 +175,13 @@ class SoldiersPage(QWidget):
 
     # --- Dữ liệu ---
 
+    def reset(self) -> None:
+        """Về mặc định: không lọc, xếp theo tên."""
+        self._sort = ("full_name", False)
+        self.table.show_sort(*self._sort_position())
+        self.clear_filters()
+        self.table.restore()
+
     def on_show(self) -> None:
         self.reload()
         self.table.setFocus()

@@ -7,8 +7,6 @@ from PySide6.QtGui import QHelpEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
-from app.core.roster import SoldierInput
-from app.data.database import Database
 from app.demo.lecture import write_pdf as write_lecture
 from app.demo.photos import DPI, answered_photo, photograph, printed, save, shade
 from app.importers.question_excel import sample_questions
@@ -22,28 +20,6 @@ from app.ui.pages.question_dialogs import QuestionDialog, QuestionViewDialog
 from app.ui.pages.scan_dialogs import AssignDialog, ResultDialog
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog
 from app.ui.pages.soldiers import ACTIONS
-from app.ui.window import MainWindow
-
-
-@pytest.fixture
-def window(app, tmp_path):
-    database = Database(tmp_path / "t.db")
-    window = MainWindow(database)
-    window.resize(1366, 728)
-    window.show()
-    yield window
-    window.close()
-    database.close()
-
-
-@pytest.fixture
-def page(window):
-    page = window.soldiers
-    units = page.repo.sub_units()
-    page.repo.add(units[0].id, SoldierInput("Lê Văn Bình", "Hạ sĩ", "Chiến sĩ", "Huế"))
-    page.repo.add(units[1].id, SoldierInput("Đỗ An", "Binh nhì", "Chiến sĩ", "Hà Nội"))
-    window.show_page(page)
-    return page
 
 
 def shown(page):
@@ -252,16 +228,6 @@ def test_question_editor(bank, monkeypatch):
     assert (saved.content, saved.answer, saved.approved) == ("Câu hỏi thử?", "C", True)
 
 
-@pytest.fixture
-def editor(window):
-    window.questions.repo.add_missing(sample_questions())
-    roster = window.soldiers.repo
-    for unit in roster.sub_units():
-        roster.add_many(unit.id, [SoldierInput(f"Người Giả {unit.id} {n}") for n in range(4)])
-    window.show_page(window.exam_editor)
-    return window.exam_editor
-
-
 def test_exam_needs_name_people_and_approved_questions(window, editor):
     editor.go(2)
     assert editor.step == 0
@@ -343,20 +309,6 @@ def test_leaving_editor_asks_first(window, editor, monkeypatch):
     assert window.stack.currentWidget() is window.exams
     window.show_page(editor)
     assert editor.info.name.text() == ""
-
-
-@pytest.fixture
-def scan(window, editor, monkeypatch):
-    """Đợt 30 câu, 12 người, đang mở trang Chấm phiếu."""
-    bank = window.questions.repo
-    bank.set_status([q.id for q in bank.questions()], "approved")
-    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: False)
-    editor.on_show()
-    editor.info.name.setText("Đợt thử")
-    editor.create_button.setEnabled(True)
-    editor.create()
-    window.show_page(window.scan)
-    return window.scan
 
 
 def run_scan(scan, paths, monkeypatch):
@@ -460,23 +412,6 @@ def test_sound_files_exist():
 
 
 # --- Thống kê và cài đặt ---
-
-
-@pytest.fixture
-def graded(window, scan):
-    """Đợt có 12 người, hai người đã chấm: một đúng hết, một sai hết."""
-    first, second = scan.repo.results(scan.exam_id)[:2]
-    key = scan.repo.key(first.id)
-    scan.repo.save(first.id, key)
-    scan.repo.save(second.id, "-" * len(key))
-    return window
-
-
-@pytest.fixture
-def stats(graded):
-    page = graded.stats
-    graded.show_page(page)
-    return page
 
 
 def test_stats_without_results_points_to_next_step(window):

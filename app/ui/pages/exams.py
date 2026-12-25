@@ -127,6 +127,12 @@ class ExamsPage(QWidget):
                 context=Qt.ShortcutContext.WidgetShortcut,
             )
 
+    def reset(self) -> None:
+        """Về mặc định: không tìm kiếm, đợt mới nhất ở trên."""
+        self._sort = ("date", True)
+        self.search.clear()
+        self.table.restore()
+
     def on_show(self) -> None:
         self.reload()
         self.table.setFocus()

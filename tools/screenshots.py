@@ -198,8 +198,7 @@ dialog_shot(
 
 rng = np.random.default_rng(7)
 page = window.scan
-page.exam_id = exam.id
-window.show_page(page)
+window.show_page(page, exam_id=exam.id)
 shot("40-cham-phieu-trong")
 for paper in page.exams.papers(exam.id)[:24]:
     key, skill = page.repo.key(paper.id), rng.uniform(0.4, 1.1)
@@ -265,7 +264,7 @@ database.close()
 demo = Path(folder.name) / "mau"
 create_demo(demo)
 database = Database(demo / "data.db")
-window.close()
+window.force_close()
 window = MainWindow(database, demo=True)
 window.resize(int(width), int(height))
 window.show()
@@ -279,8 +278,8 @@ for number, page in enumerate(
     shot(f"{number}-mau")
 window.settings.findChild(QScrollArea).verticalScrollBar().setValue(10_000)
 shot("87-mau-cai-dat-cuoi")
-window.stats.show_view(2)
 window.show_page(window.stats)
+window.stats.show_view(2)
 dialog_shot("88-mau-lich-su", PersonDialog(window.stats, window.stats.people.model.rows[0]))
 page = window.pdf
 window.show_page(page)
@@ -299,5 +298,21 @@ dialog_shot(
         "Đã hiểu",
     ),
 )
+window.show_page(window.exam_editor)
+window.exam_editor.info.name.setText("Kiểm tra nhận thức chính trị quý I")
+dialog_shot(
+    "93-bo-dot-dang-tao",
+    dialogs.MessageDialog(
+        window,
+        "leave",
+        "Bỏ đợt đang tạo?",
+        "Các lựa chọn của đợt này chưa được lưu.",
+        "Bỏ đợt này",
+        "Tạo tiếp",
+    ),
+)
+window.exam_editor.open_soldiers.emit()
+shot("94-ghe-danh-sach")
+window.show_page(window.home)
 dialog_shot("92-dang-tao-mau", DemoDialog(window, demo))
 database.close()

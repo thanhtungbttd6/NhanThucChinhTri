@@ -193,6 +193,10 @@ class RowsView(QWidget):
         if 0 <= row < len(self.model.rows):
             self.opened.emit(self.model.rows[row])
 
+    def reset(self) -> None:
+        self._sort = self._default
+        self.table.restore()
+
     def set_rows(self, rows: list) -> None:
         self._rows = rows
         field, descending = self._sort
@@ -439,6 +443,16 @@ class StatsPage(QWidget):
     @property
     def exam(self) -> Exam | None:
         return next((e for e in self._exams if e.id == self.exam_id), None)
+
+    def reset(self) -> None:
+        """Về mặc định: tổng quan của đợt đã chấm gần nhất."""
+        self.exam_id = None
+        self.unit_box.setCurrentIndex(0)
+        self.search.clear()
+        self.questions.reset()
+        self.people.reset()
+        self.show_view(OVERVIEW)
+        self.overview.verticalScrollBar().setValue(0)
 
     def on_show(self) -> None:
         self._exams = self.exams.exams()

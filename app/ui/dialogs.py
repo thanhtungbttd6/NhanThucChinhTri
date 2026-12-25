@@ -25,6 +25,12 @@ KINDS = {
     "info": ("info", theme.TEXT, theme.ACCENT, "info"),
     "question": ("circle-help", theme.TEXT, theme.ACCENT, "open"),
     "warning": ("triangle-alert", theme.WARNING, theme.WARNING_SOFT, "warning"),
+    "leave": (
+        "triangle-alert",
+        theme.WARNING,
+        theme.WARNING_SOFT,
+        "warning",
+    ),  # bỏ việc đang làm dở
     "error": ("x", theme.SURFACE, theme.DANGER, "error"),
     "delete": ("trash-2", theme.DANGER, theme.DANGER_SOFT, "warning"),
 }
@@ -122,14 +128,17 @@ class MessageDialog(OverlayDialog):
         self.body.addSpacing(8)
         row = QHBoxLayout()
         row.setSpacing(10)
-        ok = button(accept, kind="danger" if kind == "delete" else "primary", on_click=self.accept)
+        style = {"delete": "danger", "leave": ""}.get(kind, "primary")
+        ok = button(accept, kind=style, on_click=self.accept)
         if cancel:
-            dismiss = button(cancel, on_click=self.reject)
+            dismiss = button(
+                cancel, kind="primary" if kind == "leave" else "", on_click=self.reject
+            )
             row.addWidget(dismiss, 1)
         row.addWidget(ok, 1)
         self.body.addLayout(row)
-        # Thao tác xóa: phím Enter mặc định rơi vào nút hủy.
-        default = dismiss if cancel and kind == "delete" else ok
+        # Xóa hoặc bỏ việc đang làm: phím Enter rơi vào nút an toàn.
+        default = dismiss if cancel and kind in ("delete", "leave") else ok
         default.setDefault(True)
         default.setFocus()
 

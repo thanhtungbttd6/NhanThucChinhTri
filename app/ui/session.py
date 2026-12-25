@@ -80,7 +80,7 @@ class Session:
             window.setGeometry(old.geometry())
             window.setWindowState(old.windowState())
             window.show()
-            old.close()
+            old.force_close()
             old.db.close()
             old.deleteLater()
 

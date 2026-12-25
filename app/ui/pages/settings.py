@@ -113,7 +113,7 @@ class SettingsPage(QWidget):
         grid.addWidget(backup, 1, 0, 1, 2)
         grid.addWidget(self._demo_panel(demo), 2, 0, 1, 2)
         grid.setRowStretch(3, 1)
-        area = QScrollArea()
+        self.area = area = QScrollArea()
         area.setWidgetResizable(True)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         area.setWidget(content)
@@ -244,6 +244,23 @@ class SettingsPage(QWidget):
         self._unit_changed()
         self.sound_box.setChecked(sound.is_enabled())
         self._show_backups()
+
+    def reset(self) -> None:
+        self.area.verticalScrollBar().setValue(0)
+
+    def may_leave(self) -> bool:
+        changed = [
+            name
+            for name, dirty in (
+                ("mức điểm xếp loại", self._marks() != self.exams.thresholds()),
+                ("tên đơn vị", self.unit_button.isEnabled()),
+            )
+            if dirty
+        ]
+        if not changed:
+            return True
+        text = f"Bạn đã sửa {' và '.join(changed)} nhưng chưa bấm Lưu."
+        return dialogs.confirm(self, "leave", "Bỏ thay đổi chưa lưu?", text, "Bỏ thay đổi", "Ở lại")
 
     def _marks(self) -> Thresholds:
         return Thresholds(*(self.steppers[grade].value() for grade in (EXCELLENT, GOOD, PASSED)))

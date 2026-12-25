@@ -252,6 +252,14 @@ class RowTable(QTableView):
         if index.column() != index.model().columnCount() - 1:
             self.opened.emit(index.row())
 
+    def restore(self) -> None:
+        """Bỏ chọn, cuộn về đầu và trả lại bề rộng cột ban đầu."""
+        for index, (_, _, width) in enumerate(self.model().columns):
+            self.setColumnWidth(index, width)
+        self.clearSelection()
+        self.setCurrentIndex(QModelIndex())
+        self.scrollToTop()
+
     def show_sort(self, column: int, descending: bool) -> None:
         order = Qt.SortOrder.DescendingOrder if descending else Qt.SortOrder.AscendingOrder
         self.horizontalHeader().setSortIndicator(column, order)

@@ -375,6 +375,13 @@ class QuestionsPage(QWidget):
 
     # --- Dữ liệu ---
 
+    def reset(self) -> None:
+        """Về mặc định: mọi chủ đề, không lọc, theo thứ tự nhập."""
+        self._sort = ("id", False)
+        self.table.show_sort(-1, False)
+        self.clear_filters()
+        self.table.restore()
+
     def on_show(self) -> None:
         self.reload()
         self.table.setFocus()
