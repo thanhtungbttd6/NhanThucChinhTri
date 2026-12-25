@@ -1,0 +1,17 @@
+# Python 3.12 hoặc 3.13, bản 64-bit (numpy ở phiên bản này không hỗ trợ 3.11 trở xuống)
+# Cài đặt: python -m pip install -r requirements.txt
+
+# --- Chạy ứng dụng ---
+PySide6-Essentials==6.12.1        # Giao diện, icon SVG, in ấn và xuất PDF
+opencv-python-headless==5.1.0.95  # Đọc phiếu tô từ ảnh chụp, đọc mã QR
+numpy==2.5.5                      # Xử lý ảnh
+segno==1.6.6                      # Tạo mã QR trên phiếu trả lời
+openpyxl==3.1.5                   # Nhập và xuất Excel
+python-docx==1.2.0                # Nhập câu hỏi từ Word, xuất đề Word
+pypdfium2==5.16.0                 # Đọc chữ trong bài giảng PDF
+platformdirs==4.16.0              # Tìm thư mục dữ liệu trên Windows
+
+# --- Phát triển và đóng gói ---
+pytest==9.2.0
+ruff==0.17.8
+pyinstaller==6.22.3

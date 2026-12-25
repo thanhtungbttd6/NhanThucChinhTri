@@ -1,0 +1,91 @@
+# CLAUDE.md
+
+Ứng dụng Windows offline: kiểm tra trắc nghiệm nhận thức chính trị cấp đại đội. Luồng chính: ngân hàng câu hỏi → tạo đề → in giấy → chụp phiếu tô → chấm → thống kê. Phạm vi chức năng xem `README.md`.
+
+Trả lời người dùng và viết chữ trên giao diện bằng tiếng Việt. Tên biến, hàm, bảng dữ liệu dùng tiếng Anh.
+
+## Quy tắc bắt buộc
+
+- **Offline:** không gọi mạng khi chạy. Phông chữ, icon, thư viện đều đóng kèm.
+- **Dữ liệu thật không vào Git:** không commit danh sách quân nhân, tên đơn vị thật, ảnh phiếu, câu hỏi nội bộ, tệp `.db`. Test và `samples/` chỉ dùng dữ liệu giả.
+- **Không mất bài, không sai điểm:** ghi dữ liệu trong transaction; sao lưu tệp dữ liệu trước khi đổi cấu trúc bảng.
+- **Không tự bịa nội dung chính trị:** câu tạo từ PDF ở trạng thái `draft`, kèm tên tệp và số trang nguồn. Chỉ câu cán bộ đã duyệt mới được đưa vào đề.
+- **Giấy phép:** không thêm PyMuPDF (AGPL), Qt Charts hay gói `PySide6` đầy đủ (chỉ dùng `PySide6-Essentials`). Biểu đồ tự vẽ bằng `QPainter`.
+
+## Công nghệ
+
+Python 3.12–3.13 64-bit, PySide6 Widgets, `sqlite3` có sẵn, OpenCV, PyInstaller dạng thư mục (`--onedir`, mở nhanh hơn `--onefile`). Phiên bản khóa trong `requirements.txt`; chỉ thêm thư viện khi thật cần.
+
+## Cấu trúc dự kiến
+
+```
+main.py          điểm khởi chạy
+app/core/        nghiệp vụ thuần Python: tạo đề, chấm điểm, thống kê (không import Qt)
+app/data/        SQLite: schema, migration, truy vấn
+app/sheet/       bố cục phiếu, in phiếu, đọc phiếu từ ảnh
+app/importers/   Excel, Word, PDF
+app/ui/          cửa sổ, trang, thành phần dùng chung, theme.py
+assets/          phông chữ, icon SVG, hình minh họa
+samples/         tệp mẫu, dữ liệu giả
+tests/
+```
+
+`app/ui` gọi `app/core` và `app/data`, không có chiều ngược lại. Câu SQL chỉ nằm trong `app/data`.
+
+## Quy tắc nghiệp vụ
+
+- Điểm = số câu đúng ÷ tổng số câu × 10. Bỏ trống hoặc tô nhiều ô tính là sai.
+- Xếp loại theo điểm **chưa làm tròn**; so sánh bằng phân số hoặc số nguyên, không dùng `float`.
+- Mức giỏi, khá, đạt đọc từ cài đặt (tạm đặt 8, 7, 5), không viết cứng trong mã. Mỗi đợt lưu lại mức điểm lúc thi, nên đổi cài đặt không làm đổi kết quả cũ.
+- Khi sinh đề, lưu nguyên văn câu hỏi, thứ tự phương án và đáp án vào đợt đó. Sửa ngân hàng không ảnh hưởng đề đã sinh.
+- Tỷ lệ đạt = số người đạt ÷ số người đã thi. Người vắng thống kê riêng.
+- Thi lại tạo bài mới, không ghi đè. Nhập trùng phiếu thì hỏi, không tự thay.
+
+## Phiếu trả lời và đọc ảnh
+
+- Bố cục phiếu (tính bằng mm) khai báo ở **một nơi**; phần in và phần đọc cùng dùng.
+- Bốn góc khung có mã ArUco `DICT_4X4_50` (id 0–3, 12 mm). Mã QR ở giữa cạnh trên, chỉ chứa mã số nội bộ, không chứa họ tên. Mã QR và mã góc không được chạm ô tô.
+- Các bước đọc: tìm 4 mã góc → nắn phẳng (8 px/mm) → chia cho nền để khử bóng → đo độ đen từng ô → đọc QR.
+- QR có thể không đọc được dù ô tô vẫn rõ: in thêm mã số bằng chữ và cho cán bộ chọn người thủ công.
+- Phiếu thiếu mã góc, câu bỏ trống, câu tô nhiều ô hoặc độ đen lưng chừng đưa vào danh sách "Cần xem lại". Không đoán im lặng.
+- Xử lý ảnh ở luồng nền (`QThreadPool`), từng ảnh một để tiết kiệm bộ nhớ.
+- Đọc ảnh bằng `np.fromfile` + `cv2.imdecode`, vì `cv2.imread` có thể lỗi với đường dẫn tiếng Việt trên Windows.
+
+## Giao diện
+
+Hiện đại, nghiêm túc, dễ đọc, không trang trí thừa.
+
+- **Không dùng sidebar.** Trang chủ đặt các chức năng thành lưới thẻ ở giữa; mỗi thẻ có icon, tên và một dòng mô tả. Trang con có nút quay về trang chủ ở trên cùng.
+- Màu khai báo trong `app/ui/theme.py`, không viết mã màu ở nơi khác:
+
+| Vai trò | Màu |
+| --- | --- |
+| Nền / bề mặt thẻ / viền | `#F5F4F0` / `#FFFFFF` / `#E3E1D9` |
+| Chữ chính / chữ phụ | `#1F1E1B` / `#66635B` |
+| Cam nhấn: nút chính, mục đang chọn | `#E08A66`, nền nhạt `#FBEDE5` |
+| Xanh rêu phụ, dùng ít: tiêu đề nhóm, trạng thái đạt | `#3F5B4B`, nền nhạt `#E8EEEA` |
+| Không đạt, lỗi | `#B3402E` |
+
+- Chữ trên nền cam dùng màu chữ chính, không dùng trắng (thiếu tương phản).
+- Phông Be Vietnam Pro (giấy phép OFL), cỡ nội dung tối thiểu 14 px.
+- Icon SVG nét đều, cùng một bộ; không dùng emoji. Không chỉ dùng màu để phân biệt trạng thái.
+- Dùng được ở 1366×768 và ở tỷ lệ hiển thị Windows 125%, 150%.
+- Danh sách dài dùng `QAbstractTableModel`, không tạo widget cho từng dòng.
+
+## Lệnh
+
+```bash
+python -m pip install -r requirements.txt
+python main.py
+python -m pytest -q tests/test_x.py   # chạy test liên quan trước, cả bộ khi xong việc
+ruff check . && ruff format .
+```
+
+Trên Linux không có màn hình: đặt `QT_QPA_PLATFORM=offscreen` và cài `libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1`. Kiểm tra giao diện bằng `widget.grab().save(...)` rồi xem ảnh. PyInstaller không đóng gói chéo: bản `.exe` phải tạo trên Windows.
+
+## Cách làm việc
+
+- Làm từng chức năng chạy được trọn vẹn rồi mới sang chức năng sau.
+- Bắt buộc có test cho: chấm điểm và ranh giới xếp loại, sinh đề, thống kê, đọc phiếu.
+- Sửa giao diện xong phải chụp màn hình và xem lại trước khi báo hoàn thành.
+- Giữ tệp này ngắn; cập nhật khi quyết định thay đổi.

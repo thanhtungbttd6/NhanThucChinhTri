@@ -1,0 +1,54 @@
+# Phần mềm kiểm tra nhận thức chính trị
+
+Ứng dụng Windows chạy offline, giúp cán bộ cấp đại đội tổ chức kiểm tra trắc nghiệm nhận thức chính trị: soạn ngân hàng câu hỏi, in đề, chấm phiếu tô từ ảnh chụp, lưu kết quả từng quân nhân và thống kê.
+
+> **Trạng thái:** đang chuẩn bị, chưa có mã ứng dụng. Các mục dưới đây là phạm vi của bản đầu tiên.
+
+## Quy trình sử dụng
+
+1. Nhập danh sách quân nhân và câu hỏi từ Excel hoặc Word.
+2. Tạo đợt kiểm tra: chọn số câu theo chuyên đề và mức độ. Phần mềm rút câu, đảo câu và sinh nhiều mã đề.
+3. In đề và phiếu trả lời. Phiếu của mỗi quân nhân có mã QR riêng.
+4. Quân nhân tô đen đáp án trên phiếu.
+5. Cán bộ thu phiếu, chụp phần khung đáp án rồi nhập ảnh vào phần mềm.
+6. Phần mềm đọc phiếu và chấm điểm. Phiếu mờ, câu tô hai ô hoặc bỏ trống được đánh dấu để cán bộ xác nhận.
+7. Xem thống kê, xuất Excel, in báo cáo.
+
+## Chức năng
+
+| Mục | Nội dung |
+| --- | --- |
+| Ngân hàng câu hỏi | Thêm, sửa, tìm, lọc theo chuyên đề và mức độ; nhập từ Excel, Word; báo câu lỗi và câu trùng |
+| Tạo câu hỏi từ PDF | Đọc bài giảng PDF có chữ, đề xuất câu hỏi nháp để cán bộ sửa và duyệt |
+| Đợt kiểm tra | Cấu trúc đề, nhiều mã đề, in đề, phiếu trả lời và đáp án |
+| Chấm phiếu | Nhập nhiều ảnh một lần, chấm tự động, xem lại ảnh cạnh kết quả |
+| Quân nhân | Danh sách đại đội theo trung đội, tiểu đội; lịch sử từng người |
+| Thống kê | Tỷ lệ giỏi, khá, đạt, không đạt; so sánh trung đội, chuyên đề, các đợt |
+| Cài đặt | Mức điểm xếp loại, tên đơn vị, mật khẩu, sao lưu và phục hồi |
+
+Câu hỏi tạo từ PDF dựa trên quy tắc (điền khuyết, mốc thời gian, định nghĩa), không dùng AI trên mạng. Câu nháp **phải được cán bộ duyệt** mới vào ngân hàng. PDF chỉ gồm ảnh quét chưa được hỗ trợ.
+
+## Yêu cầu máy
+
+- Windows 10 hoặc 11, bản 64-bit. Người dùng cuối không cần cài Python.
+- Máy in và điện thoại hoặc máy ảnh để chụp phiếu.
+
+## Cài môi trường phát triển (Windows)
+
+Cần Python 3.12 hoặc 3.13, bản 64-bit.
+
+```powershell
+git clone https://github.com/thanhtungbttd6/NhanThucChinhTri.git
+cd NhanThucChinhTri
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+## Công nghệ
+
+Python, PySide6 (giao diện), SQLite (dữ liệu), OpenCV (đọc phiếu), PyInstaller (đóng gói). Quy ước thiết kế và viết mã nằm trong [CLAUDE.md](CLAUDE.md).
+
+## An toàn dữ liệu
+
+- Ứng dụng không kết nối mạng. Dữ liệu nằm trong một tệp trên máy của đơn vị.
+- Không đưa danh sách quân nhân, tên đơn vị thật, ảnh phiếu, câu hỏi hay tài liệu nội bộ lên kho mã nguồn. Thư mục `samples/` chỉ chứa dữ liệu giả.
