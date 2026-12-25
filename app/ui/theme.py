@@ -44,6 +44,17 @@ QLabel[role="chip"] {{
     border-radius: 13px; padding: 4px 12px;
 }}
 
+QLabel[role="chip-error"] {{
+    background: {DANGER_SOFT}; color: {DANGER}; font-weight: 600;
+    border-radius: 13px; padding: 4px 12px;
+}}
+QLabel[role="short"] {{ font-size: 17px; font-weight: 600; color: {DANGER}; }}
+QLabel[role="page"] {{ background: {SURFACE}; border: 1px solid {BORDER_STRONG}; }}
+QFrame[role="divider"] {{ background: {BORDER}; }}
+QFrame[role="problem"] {{
+    background: {WARNING_SOFT}; border: 1px solid {WARNING}; border-radius: 12px;
+}}
+
 QPushButton {{
     background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 12px;
     padding: 0 16px; min-height: 40px; font-weight: 600;
@@ -78,6 +89,16 @@ QPushButton[kind="choice"] {{
 QPushButton[kind="choice"]:checked {{
     background: {MOSS}; border-color: {MOSS}; color: {SURFACE};
 }}
+QPushButton[kind="step"], QPushButton[kind="chip"] {{
+    border-radius: 18px; min-height: 34px; padding: 0 14px;
+}}
+QPushButton[kind="step"]:disabled {{ color: {TEXT_MUTED}; border-color: {BORDER}; }}
+QPushButton[kind="step"]:checked, QPushButton[kind="step"]:checked:disabled {{
+    background: {ACCENT_SOFT}; border: 2px solid {ACCENT}; color: {TEXT};
+}}
+QPushButton[kind="chip"]:checked {{
+    background: {MOSS_SOFT}; border: 1px solid {MOSS}; color: {MOSS};
+}}
 QCheckBox {{ spacing: 10px; font-weight: 600; }}
 QCheckBox::indicator {{
     width: 20px; height: 20px; border: 1px solid {BORDER_STRONG}; border-radius: 6px;
@@ -102,13 +123,28 @@ QLabel[role="letter-on"] {{
     background: {MOSS}; border-radius: 15px; color: {SURFACE}; font-weight: 600;
 }}
 
-QLineEdit, QComboBox {{
+QLineEdit, QComboBox, QAbstractSpinBox {{
     background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 10px;
     padding: 0 12px; min-height: 38px; selection-background-color: {ACCENT};
     selection-color: {TEXT};
 }}
-QLineEdit:hover, QComboBox:hover {{ border-color: {ACCENT}; }}
-QLineEdit:focus, QComboBox:focus {{ border: 2px solid {ACCENT}; padding: 0 11px; }}
+QLineEdit:hover, QComboBox:hover, QAbstractSpinBox:hover {{ border-color: {ACCENT}; }}
+QLineEdit:focus, QComboBox:focus, QAbstractSpinBox:focus {{
+    border: 2px solid {ACCENT}; padding: 0 11px;
+}}
+QAbstractSpinBox QLineEdit, QAbstractSpinBox QLineEdit:focus {{
+    border: none; padding: 0; min-height: 30px; background: transparent;
+}}
+QDateEdit::drop-down {{ border: none; width: 30px; }}
+QDateEdit::down-arrow {{ image: url("%CHEVRON%"); width: 16px; height: 16px; }}
+QCalendarWidget QWidget#qt_calendar_navigationbar {{ background: {SURFACE_ALT}; }}
+QCalendarWidget QToolButton {{
+    border: none; border-radius: 8px; padding: 6px 10px; font-weight: 600;
+}}
+QCalendarWidget QToolButton:hover {{ background: {ACCENT_SOFT}; }}
+QCalendarWidget QAbstractItemView {{
+    selection-background-color: {ACCENT}; selection-color: {TEXT};
+}}
 QLineEdit[invalid="true"], QComboBox[invalid="true"] {{ border: 2px solid {DANGER}; }}
 QPlainTextEdit {{
     background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 10px;

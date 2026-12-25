@@ -30,6 +30,7 @@ from app.core.questions import (
 from app.importers.question_excel import sample_questions
 from app.ui import dialogs, icons, sound, theme
 from app.ui.forms import fill_filter
+from app.ui.levels import LEVEL_COLORS, paint_level_bar
 from app.ui.pages.question_dialogs import (
     QuestionDialog,
     QuestionImportDialog,
@@ -58,12 +59,6 @@ COLUMNS = (
     ("Thao tác", None, 142),
 )
 CONTENT, TOPIC, LEVEL, ANSWER, STATUS, ACTIONS = range(1, 7)
-# mức độ: (màu chữ, màu nền nhãn, màu trên thanh tổng quan)
-LEVEL_COLORS = {
-    1: (theme.MOSS, theme.MOSS_SOFT, theme.MOSS),
-    2: (theme.ACCENT_DARK, theme.ACCENT_SOFT, theme.ACCENT),
-    3: (theme.SURFACE, theme.ACCENT_DARK, theme.ACCENT_DARK),
-}
 TILES_PER_ROW = 4
 
 
@@ -118,25 +113,6 @@ def _cells(row: int, question: Question) -> tuple[str, ...]:
         STATUSES[question.status],
         "",
     )
-
-
-def _paint_level_bar(painter: QPainter, area: QRectF, counts: dict[int, int]) -> None:
-    """Thanh tỷ lệ các mức độ, các đoạn cách nhau 2 px."""
-    total = sum(counts.values())
-    painter.setPen(Qt.PenStyle.NoPen)
-    radius = area.height() / 2
-    if not total:
-        painter.setBrush(QColor(theme.BORDER))
-        painter.drawRoundedRect(area, radius, radius)
-        return
-    shown = [level for level, count in counts.items() if count]
-    usable = area.width() - 2 * (len(shown) - 1)
-    left = area.left()
-    for level in shown:
-        width = usable * counts[level] / total
-        painter.setBrush(QColor(LEVEL_COLORS[level][2]))
-        painter.drawRoundedRect(QRectF(left, area.top(), width, area.height()), radius, radius)
-        left += width + 2
 
 
 class _Tile(QAbstractButton):
@@ -211,7 +187,7 @@ class TopicTile(_Tile):
         painter.setFont(self.font())
         paint_two_lines(painter, area.adjusted(0, 0, -width - 8, 0), self.topic.name)
         bar = QRectF(area.left(), rect.bottom() - 9, right - area.left(), 4)
-        _paint_level_bar(painter, bar, self.counts)
+        paint_level_bar(painter, bar, self.counts)
 
 
 class SummaryTile(_Tile):
@@ -240,7 +216,7 @@ class SummaryTile(_Tile):
         # Chú giải nằm sát dưới, thanh tỷ lệ ở giữa phần còn lại.
         rows = 3 if self.height() >= 128 else 1
         legend = self.height() - 8 - 20 * rows
-        _paint_level_bar(painter, QRectF(left, (52 + legend) / 2 - 3, right - left, 7), self.counts)
+        paint_level_bar(painter, QRectF(left, (52 + legend) / 2 - 3, right - left, 7), self.counts)
         for index, (level, name) in enumerate(LEVELS.items()):
             if rows == 3:
                 cell = QRect(left, legend + 20 * index, right - left, 20)

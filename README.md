@@ -2,7 +2,7 @@
 
 Ứng dụng Windows chạy offline, giúp cán bộ cấp đại đội tổ chức kiểm tra trắc nghiệm nhận thức chính trị: soạn ngân hàng câu hỏi, in đề, chấm phiếu tô từ ảnh chụp, lưu kết quả từng quân nhân và thống kê.
 
-> **Trạng thái:** đã có màn hình chào, trang chủ, danh sách chiến sĩ và ngân hàng câu hỏi. Các chức năng còn lại đang được xây dựng.
+> **Trạng thái:** đã có màn hình chào, trang chủ, danh sách chiến sĩ, ngân hàng câu hỏi và tạo đợt kiểm tra. Các chức năng còn lại đang được xây dựng.
 
 ## Quy trình sử dụng
 
@@ -20,7 +20,7 @@
 | --- | --- |
 | Ngân hàng câu hỏi | Chia theo chủ đề và 3 mức độ; thêm, sửa, tìm, lọc, duyệt; nhập từ Excel, báo câu lỗi và câu trùng; có sẵn 300 câu mẫu |
 | Tạo câu hỏi từ PDF | Đọc bài giảng PDF có chữ, đề xuất câu hỏi nháp để cán bộ sửa và duyệt |
-| Đợt kiểm tra | Cấu trúc đề, nhiều mã đề, in đề, phiếu trả lời và đáp án |
+| Đợt kiểm tra | Danh sách các đợt; chọn người dự, số câu (5–60), số mã đề (1–8), tỷ lệ chủ đề và mức độ; xuất PDF đề, phiếu trả lời có tên từng người và đáp án |
 | Chấm phiếu | Nhập nhiều ảnh một lần, chấm tự động, xem lại ảnh cạnh kết quả |
 | Quân nhân | Danh sách đại đội theo trung đội, tiểu đội; lịch sử từng người |
 | Thống kê | Tỷ lệ giỏi, khá, đạt, không đạt; so sánh trung đội, chuyên đề, các đợt |

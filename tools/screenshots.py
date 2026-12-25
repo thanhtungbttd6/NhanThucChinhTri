@@ -6,6 +6,8 @@ Chạy: python tools/screenshots.py THƯ_MỤC [rộng cao tỷ_lệ]
 import os
 import sys
 import tempfile
+from dataclasses import replace
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +27,7 @@ from app.core.roster import SoldierInput  # noqa: E402
 from app.data.database import Database  # noqa: E402
 from app.importers.question_excel import QuestionRow, sample_questions  # noqa: E402
 from app.ui import dialogs, sound, theme  # noqa: E402
+from app.ui.pages.exam_dialogs import ExamViewDialog, ExportDialog  # noqa: E402
 from app.ui.pages.question_dialogs import (  # noqa: E402
     QuestionDialog,
     QuestionImportDialog,
@@ -139,6 +142,49 @@ importer._path = Path("Cau hoi.xlsx")
 importer.model.set_rows(questions)
 importer._refresh()
 dialog_shot("28-nhap-excel", importer)
+
+page = window.exams
+window.show_page(page)
+shot("30-dot-trong")
+editor = window.exam_editor
+window.show_page(editor)
+editor.info.name.setText("Kiểm tra nhận thức chính trị quý IV")
+editor.info.unit.setText("Đại đội giả, Tiểu đoàn giả")
+shot("31-buoc-1")
+editor.go(1)
+editor.people.uncheck_shown()
+editor.people._toggle_unit(window.soldiers.repo.sub_units()[0].id, True)
+editor.people.toggle_row(30)
+shot("32-buoc-2")
+editor.go(2)
+shot("33-buoc-3-thieu-cau")
+bank = window.questions.repo
+bank.set_status([q.id for q in bank.questions()], APPROVED)
+editor.on_show()
+shot("34-buoc-3")
+editor.structure.rows[1].share.set_value(30)
+shot("35-buoc-3-sai-tong")
+editor.structure.split_evenly()
+items = [
+    ("Kiểm tra nhận thức chính trị quý II", 45, 90),
+    ("Kiểm tra nhận thức chính trị quý III", 30, 45),
+]
+for name, minutes, days in items:
+    item = replace(
+        editor.exam_input(),
+        name=name,
+        minutes=minutes,
+        exam_date=date.today() - timedelta(days=days),
+    )
+    page.repo.create(item, bank.questions(), window.soldiers.repo.soldiers())
+page.repo.create(editor.exam_input(), bank.questions(), editor.people.chosen())
+window.show_page(page)
+shot("36-cac-dot")
+exam = page.model.rows[0]
+dialog_shot("37-chi-tiet", ExamViewDialog(page, page.repo, exam))
+dialog_shot(
+    "38-tai-tep", ExportDialog(page, exam, page.repo.variants(exam.id), page.repo.papers(exam.id))
+)
 window.show_page(window.home)
 window.home.cards["soldiers"].setFocus(Qt.FocusReason.TabFocusReason)
 shot("12-trang-chu")

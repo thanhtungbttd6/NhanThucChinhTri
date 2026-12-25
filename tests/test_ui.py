@@ -1,7 +1,3 @@
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
@@ -11,19 +7,13 @@ from app.core.roster import SoldierInput
 from app.data.database import Database
 from app.importers.question_excel import sample_questions
 from app.importers.soldier_excel import write_template
-from app.ui import dialogs, sound, theme
+from app.ui import dialogs, sound
 from app.ui.pages import soldiers as soldiers_module
+from app.ui.pages.exam_dialogs import ExamViewDialog, ExportDialog
 from app.ui.pages.question_dialogs import QuestionDialog, QuestionViewDialog
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog
 from app.ui.pages.soldiers import ACTIONS
 from app.ui.window import MainWindow
-
-
-@pytest.fixture(scope="session")
-def app():
-    app = QApplication.instance() or QApplication([])
-    theme.apply(app)
-    return app
 
 
 @pytest.fixture
@@ -230,6 +220,101 @@ def test_question_editor(bank, monkeypatch):
     dialog.save()
     saved = next(q for q in bank.repo.questions() if q.id == dialog.saved_id)
     assert (saved.content, saved.answer, saved.approved) == ("Câu hỏi thử?", "C", True)
+
+
+@pytest.fixture
+def editor(window):
+    window.questions.repo.add_missing(sample_questions())
+    roster = window.soldiers.repo
+    for unit in roster.sub_units():
+        roster.add_many(unit.id, [SoldierInput(f"Người Giả {unit.id} {n}") for n in range(4)])
+    window.show_page(window.exam_editor)
+    return window.exam_editor
+
+
+def test_exam_needs_name_people_and_approved_questions(window, editor):
+    editor.go(2)
+    assert editor.step == 0
+    editor.info.name.setText("Đợt thử")
+    editor.go(2)
+    assert not editor.create_button.isEnabled()
+    assert editor.structure.bank_button.isVisibleTo(editor)
+    bank = window.questions.repo
+    bank.set_status([q.id for q in bank.questions()], "approved")
+    window.show_page(window.questions)
+    window.show_page(editor)  # quay lại thì phần đang làm dở vẫn còn
+    assert editor.step == 2 and editor.info.name.text() == "Đợt thử"
+    assert editor.create_button.isEnabled()
+    editor.people.uncheck_shown()
+    assert not editor.create_button.isEnabled()
+
+
+def test_exam_shares(window, editor):
+    bank = window.questions.repo
+    bank.set_status([q.id for q in bank.questions()], "approved")
+    editor.on_show()
+    structure = editor.structure
+    first, second = list(structure.rows)[:2]
+    structure.rows[first].check.click()
+    assert first not in structure.topic_shares()
+    assert sum(structure.topic_shares().values()) == 100
+    structure.rows[first].check.click()
+    assert sum(structure.topic_shares().values()) == 100
+    structure.rows[second].share.set_value(90)
+    assert structure.plan.problems and structure.topic_total.text() != "Tổng 100%"
+    structure.split_evenly()
+    assert not structure.plan.problems
+    structure.split_by_stock()
+    assert not structure.plan.problems
+
+
+def test_create_view_and_export_exam(window, editor, monkeypatch, tmp_path):
+    bank = window.questions.repo
+    bank.set_status([q.id for q in bank.questions()], "approved")
+    editor.on_show()
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: False)
+    editor.info.name.setText("Quý I/2027: thử")
+    editor.info.unit.setText("Đại đội giả")
+    editor.info.questions.set_value(20)
+    unit = window.soldiers.repo.sub_units()[1]
+    editor.people._toggle_unit(unit.id, False)
+    editor.people.toggle_row(0)
+    editor.go(2)
+    editor.create_button.click()
+    assert window.stack.currentWidget() is window.exams
+    exam = window.exams.model.rows[0]
+    assert (exam.participant_count, exam.question_count, exam.variant_count) == (7, 20, 4)
+    assert window.db.get_setting("exam_unit") == "Đại đội giả"
+    view = ExamViewDialog(window.exams, window.exams.repo, exam)
+    assert not view.preview.pixmap().isNull()
+
+    repo = window.exams.repo
+    dialog = ExportDialog(window.exams, exam, repo.variants(exam.id), repo.papers(exam.id))
+    for check in dialog.checks:
+        check.setChecked(True)
+    dialog.export(tmp_path)
+    for _ in range(200):
+        if dialog.result():
+            break
+        QTest.qWait(100)
+    assert dialog.result() == 1
+    assert dialog.folder.parent == tmp_path and "/" not in dialog.folder.name
+    files = sorted(path.name for path in dialog.folder.iterdir())
+    assert files == ["Dap an.pdf", "De theo ma.pdf", "De va phieu tung nguoi.pdf"] + [
+        "Phieu tra loi.pdf"
+    ]
+
+
+def test_leaving_editor_asks_first(window, editor, monkeypatch):
+    answers = iter((False, True))
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: next(answers))
+    editor.info.name.setText("Đợt thử")
+    window._escape()
+    assert window.stack.currentWidget() is editor
+    window._escape()
+    assert window.stack.currentWidget() is window.exams
+    window.show_page(editor)
+    assert editor.info.name.text() == ""
 
 
 def test_sound_choice_is_saved(window):

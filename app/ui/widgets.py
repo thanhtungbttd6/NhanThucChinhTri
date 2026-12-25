@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QSizePolicy,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -203,17 +204,49 @@ class SoundButton(QPushButton):
         self.setAccessibleName(text)
 
 
+class Stepper(QWidget):
+    """Ô nhập số có nút trừ và cộng hai bên."""
+
+    changed = Signal(int)
+
+    def __init__(self, name: str, low: int, high: int, value: int, step: int = 1, suffix=""):
+        super().__init__()
+        self.box = QSpinBox()
+        self.box.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.box.setAccessibleName(name)
+        self.box.setRange(low, high)
+        self.box.setSingleStep(step)
+        self.box.setSuffix(suffix)
+        self.box.setValue(value)
+        self.box.setFixedWidth(84)
+        self.box.valueChanged.connect(self.changed)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+        layout.addWidget(button("", "minus", "icon", self.box.stepDown, f"Giảm {name.lower()}"))
+        layout.addWidget(self.box)
+        layout.addWidget(button("", "plus", "icon", self.box.stepUp, f"Tăng {name.lower()}"))
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+
+    def value(self) -> int:
+        return self.box.value()
+
+    def set_value(self, value: int) -> None:
+        self.box.setValue(value)
+
+
 class PageHeader(QWidget):
     """Đầu trang con: nút về trang chủ, tên trang và các thao tác chính."""
 
     back = Signal()
 
-    def __init__(self, title: str, subtitle: str, *actions: QWidget):
+    def __init__(self, title: str, subtitle: str, *actions: QWidget, back_text="Trang chủ"):
         super().__init__()
         layout = QHBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 0)
         layout.setSpacing(10)
-        layout.addWidget(button("Trang chủ", "arrow-left", on_click=self.back.emit))
+        layout.addWidget(button(back_text, "arrow-left", on_click=self.back.emit))
         texts = QVBoxLayout()
         texts.setSpacing(0)
         texts.addWidget(label(title, "title"))

@@ -14,7 +14,7 @@ FEATURES = (
     ("soldiers", "Danh sách chiến sĩ", "Hồ sơ, tìm kiếm, nhập từ Excel", True),
     ("questions", "Ngân hàng câu hỏi", "Soạn, phân loại, duyệt câu", True),
     ("pdf", "Tạo câu hỏi từ PDF", "Gợi ý câu hỏi từ bài giảng", False),
-    ("exam", "Đợt kiểm tra", "Tạo đề, in đề và phiếu trả lời", False),
+    ("exam", "Đợt kiểm tra", "Tạo đề, in đề và phiếu trả lời", True),
     ("scan", "Chấm phiếu", "Chấm tự động từ ảnh phiếu tô", False),
     ("stats", "Thống kê", "Tỷ lệ giỏi, khá, đạt, không đạt", False),
     ("settings", "Cài đặt", "Mức điểm, đơn vị, sao lưu", False),
@@ -25,10 +25,11 @@ WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "T
 class HomePage(QWidget):
     open_feature = Signal(str)
 
-    def __init__(self, roster, questions):
+    def __init__(self, roster, questions, exams):
         super().__init__()
         self._roster = roster
         self._questions = questions
+        self._exams = exams
         self._columns = 0
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -107,6 +108,7 @@ class HomePage(QWidget):
         for key, repository, unit in (
             ("soldiers", self._roster, "người"),
             ("questions", self._questions, "câu"),
+            ("exam", self._exams, "đợt"),
         ):
             count = repository.count()
             self.cards[key].set_badge(f"{count} {unit}" if count else "")

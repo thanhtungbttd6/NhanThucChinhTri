@@ -12,10 +12,13 @@ from PySide6.QtWidgets import (
 
 from app import APP_NAME
 from app.data.database import Database
+from app.data.exam_repository import ExamRepository
 from app.data.question_repository import QuestionRepository
 from app.data.roster_repository import RosterRepository
 from app.paths import ASSETS
 from app.ui import dialogs, sound
+from app.ui.pages.exam_editor import ExamEditorPage
+from app.ui.pages.exams import ExamsPage
 from app.ui.pages.home import FEATURES, HomePage
 from app.ui.pages.questions import QuestionsPage
 from app.ui.pages.soldiers import SoldiersPage
@@ -37,15 +40,22 @@ class MainWindow(QWidget):
         roster = RosterRepository(database)
         self.welcome = WelcomePage()
         questions = QuestionRepository(database)
-        self.home = HomePage(roster, questions)
+        exams = ExamRepository(database)
+        self.home = HomePage(roster, questions, exams)
         self.soldiers = SoldiersPage(roster)
         self.questions = QuestionsPage(questions)
-        self._features = {"soldiers": self.soldiers, "questions": self.questions}
+        self.exams = ExamsPage(exams)
+        self.exam_editor = ExamEditorPage(database, exams, questions, roster)
+        self._features = {
+            "soldiers": self.soldiers,
+            "questions": self.questions,
+            "exam": self.exams,
+        }
         self.stack = QStackedWidget()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.stack)
-        for page in (self.welcome, self.home, *self._features.values()):
+        for page in (self.welcome, self.home, *self._features.values(), self.exam_editor):
             self.stack.addWidget(page)
 
         self.welcome.start.connect(lambda: self.show_page(self.home))
@@ -55,12 +65,24 @@ class MainWindow(QWidget):
         )
         for page in self._features.values():
             page.back.connect(lambda: self.show_page(self.home))
+        self.exams.create.connect(lambda: self.show_page(self.exam_editor))
+        self.exam_editor.back.connect(lambda: self.show_page(self.exams))
+        self.exam_editor.created.connect(self._exam_created)
+        self.exam_editor.open_questions.connect(lambda: self.show_page(self.questions))
+        self.exam_editor.open_soldiers.connect(lambda: self.show_page(self.soldiers))
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, self._escape)
         self.welcome.on_show()
 
     def _escape(self) -> None:
-        if self.stack.currentWidget() not in (self.welcome, self.home):
+        page = self.stack.currentWidget()
+        if page is self.exam_editor:
+            page.leave()
+        elif page not in (self.welcome, self.home):
             self.show_page(self.home)
+
+    def _exam_created(self, exam_id: int) -> None:
+        self.show_page(self.exams)
+        self.exams.announce(exam_id)
 
     def show_page(self, page: QWidget) -> None:
         """Chuyển trang, ảnh trang cũ mờ dần phía trên."""

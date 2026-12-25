@@ -65,6 +65,61 @@ MIGRATIONS = (
         ('Quân khu 3', 'map'),
         ('Sư đoàn 395', 'award');
     """,
+    # Câu hỏi, tên và đơn vị được chép lại, nên sửa ngân hàng hay danh sách không đổi đề đã tạo.
+    """
+    CREATE TABLE exams (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uid TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        exam_date TEXT NOT NULL,
+        minutes INTEGER NOT NULL,
+        question_count INTEGER NOT NULL,
+        thresholds TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE exam_questions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+        question_id INTEGER REFERENCES questions(id) ON DELETE SET NULL,
+        topic TEXT NOT NULL,
+        level INTEGER NOT NULL,
+        content TEXT NOT NULL,
+        option_a TEXT NOT NULL,
+        option_b TEXT NOT NULL,
+        option_c TEXT NOT NULL,
+        option_d TEXT NOT NULL,
+        answer TEXT NOT NULL CHECK (answer IN ('A', 'B', 'C', 'D'))
+    );
+    CREATE TABLE exam_variants (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        UNIQUE (exam_id, code)
+    );
+    CREATE TABLE exam_variant_items (
+        variant_id INTEGER NOT NULL REFERENCES exam_variants(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        exam_question_id INTEGER NOT NULL REFERENCES exam_questions(id) ON DELETE CASCADE,
+        option_order TEXT NOT NULL,
+        PRIMARY KEY (variant_id, position)
+    );
+    CREATE TABLE exam_papers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+        number INTEGER NOT NULL,
+        soldier_id INTEGER REFERENCES soldiers(id) ON DELETE SET NULL,
+        full_name TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        variant_id INTEGER NOT NULL REFERENCES exam_variants(id) ON DELETE CASCADE,
+        UNIQUE (exam_id, number)
+    );
+    CREATE INDEX exam_questions_exam ON exam_questions(exam_id);
+    CREATE INDEX exam_questions_source ON exam_questions(question_id);
+    CREATE INDEX exam_variant_items_question ON exam_variant_items(exam_question_id);
+    CREATE INDEX exam_papers_soldier ON exam_papers(soldier_id);
+    CREATE INDEX exam_papers_variant ON exam_papers(variant_id);
+    """,
 )
 BACKUPS_KEPT = 10
 

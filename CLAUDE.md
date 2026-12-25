@@ -42,6 +42,7 @@ tests/
 - Tỷ lệ đạt = số người đạt ÷ số người đã thi. Người vắng thống kê riêng.
 - Thi lại tạo bài mới, không ghi đè. Nhập trùng phiếu thì hỏi, không tự thay.
 
+- Mỗi đợt rút một bộ câu, các mã đề chỉ đảo thứ tự câu và phương án. Tỷ lệ chủ đề và mức độ phải khớp chính xác; không ghép được thì báo, không tự hạ yêu cầu.
 - Câu hỏi: 4 phương án, 1 đáp án đúng, 3 mức độ (Nhận biết, Thông hiểu, Vận dụng). Câu mẫu và câu nhập Excel vào ở trạng thái `draft`; mọi câu mẫu phải có nguồn.
 - Danh sách chiến sĩ: chỉ họ tên và đơn vị là bắt buộc. Tên xếp theo tên gọi trước; cấp bậc xếp theo quân hàm. Nhập Excel bỏ qua dòng lỗi, báo số dòng, không nhập trùng họ tên và quê quán trong cùng đơn vị.
 - Khi đã có bảng bài làm: không xóa hẳn chiến sĩ có lịch sử kiểm tra, chỉ ẩn khỏi danh sách.
@@ -49,7 +50,7 @@ tests/
 ## Phiếu trả lời và đọc ảnh
 
 - Bố cục phiếu (tính bằng mm) khai báo ở **một nơi**; phần in và phần đọc cùng dùng.
-- Bốn góc khung có mã ArUco `DICT_4X4_50` (id 0–3, 12 mm). Mã QR ở giữa cạnh trên, chỉ chứa mã số nội bộ, không chứa họ tên. Mã QR và mã góc không được chạm ô tô.
+- Bốn góc khung có mã ArUco `DICT_4X4_50` 12 mm: id 0–3 cho phiếu 30 câu, 4–7 cho 45 câu, 8–11 cho 60 câu. Họ tên, đơn vị, mã đề nằm trong khung. Mã QR ở cạnh trên bên phải, chỉ chứa mã số nội bộ, không chứa họ tên. Mã QR và mã góc không được chạm ô tô.
 - Các bước đọc: tìm 4 mã góc → nắn phẳng (8 px/mm) → chia cho nền để khử bóng → đo độ đen từng ô → đọc QR.
 - QR có thể không đọc được dù ô tô vẫn rõ: in thêm mã số bằng chữ và cho cán bộ chọn người thủ công.
 - Phiếu thiếu mã góc, câu bỏ trống, câu tô nhiều ô hoặc độ đen lưng chừng đưa vào danh sách "Cần xem lại". Không đoán im lặng.
