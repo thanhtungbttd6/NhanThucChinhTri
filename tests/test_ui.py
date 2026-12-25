@@ -1,5 +1,7 @@
+import numpy as np
 import pytest
-from PySide6.QtCore import QPoint, Qt, QTimer
+from fake_photos import DPI, answered_photo, photograph, printed, save, shade
+from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -7,10 +9,12 @@ from app.core.roster import SoldierInput
 from app.data.database import Database
 from app.importers.question_excel import sample_questions
 from app.importers.soldier_excel import write_template
+from app.sheet import layout as sl
 from app.ui import dialogs, sound
 from app.ui.pages import soldiers as soldiers_module
 from app.ui.pages.exam_dialogs import ExamViewDialog, ExportDialog
 from app.ui.pages.question_dialogs import QuestionDialog, QuestionViewDialog
+from app.ui.pages.scan_dialogs import AssignDialog, ResultDialog
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog
 from app.ui.pages.soldiers import ACTIONS
 from app.ui.window import MainWindow
@@ -313,6 +317,106 @@ def test_leaving_editor_asks_first(window, editor, monkeypatch):
     assert window.stack.currentWidget() is window.exams
     window.show_page(editor)
     assert editor.info.name.text() == ""
+
+
+@pytest.fixture
+def scan(window, editor, monkeypatch):
+    """Đợt 30 câu, 12 người, đang mở trang Chấm phiếu."""
+    bank = window.questions.repo
+    bank.set_status([q.id for q in bank.questions()], "approved")
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: False)
+    editor.on_show()
+    editor.info.name.setText("Đợt thử")
+    editor.create_button.setEnabled(True)
+    editor.create()
+    window.show_page(window.scan)
+    return window.scan
+
+
+def run_scan(scan, paths, monkeypatch):
+    """Nhập ảnh như người dùng, trả về nội dung bản tóm tắt cuối."""
+    loop, messages = QEventLoop(), []
+
+    def summary():
+        original()
+        loop.quit()
+
+    original = scan._summary
+    monkeypatch.setattr(scan, "_summary", summary)
+    monkeypatch.setattr(dialogs, "inform", lambda *a: messages.append(a[3]))
+    QTimer.singleShot(60000, loop, lambda: loop.exit(1))
+    scan.start(paths)
+    assert loop.exec() == 0
+    monkeypatch.setattr(scan, "_summary", original)
+    return messages[0] if messages else ""
+
+
+def test_scan_photos(scan, monkeypatch, tmp_path):
+    exam, rng = scan.exam, np.random.default_rng(4)
+    papers = scan.exams.papers(exam.id)
+    key = scan.repo.key(papers[0].id)
+    save(tmp_path / "1.jpg", answered_photo(exam, papers[0], key, rng))
+    save(tmp_path / "2.jpg", answered_photo(exam, papers[1], "-" + "A" * 29, rng))
+    (tmp_path / "3.jpg").write_bytes(b"hong")
+    paths = sorted(tmp_path.glob("*.jpg"))
+    run_scan(scan, paths, monkeypatch)
+    assert [r.status for r in scan._all[:3]] == ["done", "review", "absent"]
+    assert scan._all[0].correct == 30
+    assert scan.tiles["excellent"].value == 1 and scan.tiles["review"].value == 1
+    assert len(scan._failed) == 1 and scan._failed[0].startswith("3.jpg")
+
+    # Nhập lại cùng ảnh không đổi gì; ảnh khác của cùng người thì hỏi và giữ kết quả cũ.
+    other = tmp_path / "khac.jpg"
+    save(other, answered_photo(exam, papers[0], "B" * 30, rng))
+    text = run_scan(scan, [paths[0], other], monkeypatch)
+    assert "2 ảnh trùng" in text and scan.repo.result(papers[0].id).correct == 30
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: True)
+    run_scan(scan, [other], monkeypatch)
+    assert scan.repo.result(papers[0].id).answers == "B" * 30
+
+
+def test_sheet_without_qr_is_assigned_by_hand(scan, monkeypatch, tmp_path):
+    exam, rng = scan.exam, np.random.default_rng(4)
+    paper = scan.exams.papers(exam.id)[4]
+    page = printed(exam, paper)
+    size = DPI / 25.4
+    left, top = sl.FRAME_LEFT + sl.QR_LEFT, sl.FRAME_TOP + sl.QR_TOP
+    page[round(top * size) : round((top + 23) * size), round(left * size) :][
+        :, : round(23 * size)
+    ] = 255
+    for question in range(30):
+        shade(page, sl.LAYOUTS[0], question, 0, rng)
+    save(tmp_path / "mat-ma.jpg", photograph(page, rng))
+
+    def choose(dialog):
+        assert not dialog.save.isEnabled()
+        dialog.box.setCurrentIndex(4)
+        return dialog.save.isEnabled()
+
+    monkeypatch.setattr(AssignDialog, "exec", choose)
+    run_scan(scan, [tmp_path / "mat-ma.jpg"], monkeypatch)
+    assert scan.repo.result(paper.id).answers == "A" * 30
+
+
+def test_correct_answers_on_sheet(scan):
+    dialog = ResultDialog(scan, scan.repo, scan.exam, scan.model.rows, 0)
+    dialog.show()
+    QApplication.processEvents()
+    view = dialog.view
+    assert not dialog.confirm_button.isEnabled()
+    option = "ABCD".index(view.key[0])
+    left = Qt.MouseButton.LeftButton
+    QTest.mouseClick(view, left, pos=view.center(0, option).toPoint())
+    # Nhập tay thì chưa hiện điểm, và chưa nhập gì thì không xác nhận được.
+    assert dialog.correct.text() == "Đã nhập 1 trên 30 câu"
+    assert dialog.score.isHidden()
+    first = dialog.current.id
+    dialog.confirm()
+    assert scan.repo.result(first).correct == 1 and dialog.index == 1
+    # Sửa rồi đóng thì hỏi trước (ở đây trả lời "Ở lại").
+    QTest.mouseClick(view, left, pos=view.center(0, 0).toPoint())
+    dialog._go(1)
+    assert dialog.index == 1
 
 
 def test_sound_choice_is_saved(window):

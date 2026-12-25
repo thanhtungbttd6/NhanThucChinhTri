@@ -20,6 +20,7 @@ from app.core.exams import (
     shuffle_variant,
     variant_codes,
 )
+from app.core.grading import Thresholds
 from app.core.questions import OPTION_FIELDS, Question
 from app.core.roster import Soldier
 from app.core.vietnamese import normalize_text
@@ -37,13 +38,24 @@ class ExamRepository:
         rows = self.db.query(
             """
             SELECT e.id, e.uid, e.name, e.unit, e.exam_date, e.minutes, e.question_count,
-                   e.created_at,
+                   e.thresholds,
                    (SELECT COUNT(*) FROM exam_variants v WHERE v.exam_id = e.id) AS variant_count,
-                   (SELECT COUNT(*) FROM exam_papers p WHERE p.exam_id = e.id) AS participant_count
+                   (SELECT COUNT(*) FROM exam_papers p WHERE p.exam_id = e.id) AS participant_count,
+                   (SELECT COUNT(*) FROM exam_papers p JOIN results r ON r.paper_id = p.id
+                    WHERE p.exam_id = e.id AND r.confirmed = 1) AS graded_count
             FROM exams e ORDER BY e.exam_date DESC, e.id DESC
             """
         )
-        return [Exam(**{**row, "exam_date": date.fromisoformat(row["exam_date"])}) for row in rows]
+        return [
+            Exam(
+                **{
+                    **row,
+                    "exam_date": date.fromisoformat(row["exam_date"]),
+                    "thresholds": Thresholds.parse(row["thresholds"]),
+                }
+            )
+            for row in rows
+        ]
 
     def count(self) -> int:
         return self.db.query("SELECT COUNT(*) AS n FROM exams")[0]["n"]
@@ -162,5 +174,8 @@ class ExamRepository:
             db.execute("UPDATE exams SET name = ? WHERE id = ?", (name, exam_id))
 
     def delete(self, exam_ids: Sequence[int]) -> None:
+        papers = [paper.id for exam_id in exam_ids for paper in self.papers(exam_id)]
         with self.db.transaction() as db:
             db.executemany("DELETE FROM exams WHERE id = ?", [(i,) for i in exam_ids])
+        for paper_id in papers:
+            (self.db.path.parent / "scans" / f"{paper_id}.jpg").unlink(missing_ok=True)

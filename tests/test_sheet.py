@@ -2,11 +2,10 @@
 
 from datetime import date
 
-import cv2
 import numpy as np
 import pypdfium2
 import pytest
-from PySide6.QtGui import QImage
+from fake_photos import DPI, photograph, printed, shade
 
 from app.core.exams import Exam, ExamQuestion, Paper, Variant, VariantItem, sheet_code
 from app.core.questions import LETTERS
@@ -14,7 +13,6 @@ from app.sheet import layout as sl
 from app.sheet import render
 from app.sheet.reader import load_image, read_sheet
 
-DPI = 220
 PAPERS = [
     Paper(1, 1, "Nguyễn Văn Giả", "Trung đội 1", "101"),
     Paper(2, 112, "Công Tằng Tôn Nữ Nguyễn Hoàng Thị Tên Rất Dài Để Thử", "Trung đội 2", "102"),
@@ -34,40 +32,6 @@ def make_variants(count):
         for n in range(count)
     )
     return [Variant("101", items), Variant("102", items)]
-
-
-def printed(exam, paper):
-    image = render.page_image(lambda canvas: render.draw_sheet(canvas, exam, paper), DPI)
-    image = image.convertToFormat(QImage.Format.Format_Grayscale8)
-    data = np.frombuffer(image.constBits(), np.uint8)
-    return data.reshape(image.height(), image.bytesPerLine())[:, : image.width()].copy()
-
-
-def shade(page, layout, question, option, rng, radius=2.5, ink=60):
-    x, y = layout.bubble(question, option)
-    scale = DPI / 25.4
-    center = (
-        round((sl.FRAME_LEFT + x + rng.uniform(-0.3, 0.3)) * scale),
-        round((sl.FRAME_TOP + y + rng.uniform(-0.3, 0.3)) * scale),
-    )
-    cv2.circle(page, center, round(radius * scale), ink, -1, cv2.LINE_AA)
-
-
-def photograph(page, rng, angle=0.0):
-    """Nghiêng, phối cảnh, bóng đổ, mờ, nhiễu và nén JPEG."""
-    height, width = page.shape
-    source = np.float32([(0, 0), (width, 0), (width, height), (0, height)])
-    target = source + rng.uniform(-0.05, 0.05, (4, 2)).astype(np.float32) * width
-    matrix = cv2.getPerspectiveTransform(source, target + width * 0.15)
-    size = (round(width * 1.3), round(height * 1.3))
-    photo = cv2.warpPerspective(page, matrix, size, borderValue=90)
-    turn = cv2.getRotationMatrix2D((size[0] / 2, size[1] / 2), angle, 0.85)
-    photo = cv2.warpAffine(photo, turn, size, borderValue=90)
-    light = np.linspace(0.55, 1.0, size[0])[None, :] * np.linspace(1.0, 0.85, size[1])[:, None]
-    photo = cv2.GaussianBlur(photo * light, (0, 0), 1.2) + rng.normal(0, 5, photo.shape)
-    done, data = cv2.imencode(".jpg", np.clip(photo, 0, 255).astype(np.uint8), [1, 75])
-    assert done
-    return cv2.imdecode(data, cv2.IMREAD_GRAYSCALE)
 
 
 def test_nothing_overlaps_on_sheet():

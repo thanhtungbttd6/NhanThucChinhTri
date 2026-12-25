@@ -120,6 +120,19 @@ MIGRATIONS = (
     CREATE INDEX exam_papers_soldier ON exam_papers(soldier_id);
     CREATE INDEX exam_papers_variant ON exam_papers(variant_id);
     """,
+    # Mỗi bài một kết quả. `doubts` là số thứ tự các câu cần nhìn lại, cách nhau dấu phẩy.
+    """
+    CREATE TABLE results (
+        paper_id INTEGER PRIMARY KEY REFERENCES exam_papers(id) ON DELETE CASCADE,
+        answers TEXT NOT NULL,
+        correct INTEGER NOT NULL,
+        doubts TEXT NOT NULL,
+        confirmed INTEGER NOT NULL CHECK (confirmed IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    ALTER TABLE soldiers ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+    """,
 )
 BACKUPS_KEPT = 10
 

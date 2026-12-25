@@ -2,7 +2,7 @@
 
 Ứng dụng Windows chạy offline, giúp cán bộ cấp đại đội tổ chức kiểm tra trắc nghiệm nhận thức chính trị: soạn ngân hàng câu hỏi, in đề, chấm phiếu tô từ ảnh chụp, lưu kết quả từng quân nhân và thống kê.
 
-> **Trạng thái:** đã có màn hình chào, trang chủ, danh sách chiến sĩ, ngân hàng câu hỏi và tạo đợt kiểm tra. Các chức năng còn lại đang được xây dựng.
+> **Trạng thái:** đã có màn hình chào, trang chủ, danh sách chiến sĩ, ngân hàng câu hỏi, đợt kiểm tra và chấm phiếu. Các chức năng còn lại đang được xây dựng.
 
 ## Quy trình sử dụng
 
@@ -21,7 +21,7 @@
 | Ngân hàng câu hỏi | Chia theo chủ đề và 3 mức độ; thêm, sửa, tìm, lọc, duyệt; nhập từ Excel, báo câu lỗi và câu trùng; có sẵn 300 câu mẫu |
 | Tạo câu hỏi từ PDF | Đọc bài giảng PDF có chữ, đề xuất câu hỏi nháp để cán bộ sửa và duyệt |
 | Đợt kiểm tra | Danh sách các đợt; chọn người dự, số câu (5–60), số mã đề (1–8), tỷ lệ chủ đề và mức độ; xuất PDF đề, phiếu trả lời có tên từng người và đáp án |
-| Chấm phiếu | Nhập nhiều ảnh một lần, chấm tự động, xem lại ảnh cạnh kết quả |
+| Chấm phiếu | Nhập nhiều ảnh hoặc PDF một lần, tự nhận người qua mã QR, chấm và xếp loại; sửa ô tô ngay trên ảnh; nhập tay khi thiếu ảnh |
 | Quân nhân | Danh sách đại đội theo trung đội, tiểu đội; lịch sử từng người |
 | Thống kê | Tỷ lệ giỏi, khá, đạt, không đạt; so sánh trung đội, chuyên đề, các đợt |
 | Cài đặt | Mức điểm xếp loại, tên đơn vị, mật khẩu, sao lưu và phục hồi |
@@ -61,6 +61,12 @@ git pull
 Dữ liệu nằm trong `%LOCALAPPDATA%\NhanThucChinhTri`. Thư mục `backups` ở đó giữ bản sao của 10 ngày dùng gần nhất.
 
 Để thử nhanh phần nhập Excel, dùng `samples/danh-sach-chien-si-gia.xlsx`. Toàn bộ tên trong tệp là giả.
+
+Chưa in được phiếu thì có thể thử phần Chấm phiếu bằng ảnh giả của đợt mới nhất. Lệnh dưới đây lưu ảnh vào `data\anh-phieu-gia`:
+
+```powershell
+.venv\Scripts\python tools\fake_photos.py
+```
 
 ## Tạo bản chạy cho Windows
 

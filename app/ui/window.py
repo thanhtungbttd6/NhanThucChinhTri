@@ -14,6 +14,7 @@ from app import APP_NAME
 from app.data.database import Database
 from app.data.exam_repository import ExamRepository
 from app.data.question_repository import QuestionRepository
+from app.data.result_repository import ResultRepository
 from app.data.roster_repository import RosterRepository
 from app.paths import ASSETS
 from app.ui import dialogs, sound
@@ -21,6 +22,7 @@ from app.ui.pages.exam_editor import ExamEditorPage
 from app.ui.pages.exams import ExamsPage
 from app.ui.pages.home import FEATURES, HomePage
 from app.ui.pages.questions import QuestionsPage
+from app.ui.pages.scan import ScanPage
 from app.ui.pages.soldiers import SoldiersPage
 from app.ui.pages.welcome import WelcomePage
 
@@ -46,10 +48,12 @@ class MainWindow(QWidget):
         self.questions = QuestionsPage(questions)
         self.exams = ExamsPage(exams)
         self.exam_editor = ExamEditorPage(database, exams, questions, roster)
+        self.scan = ScanPage(exams, ResultRepository(database))
         self._features = {
             "soldiers": self.soldiers,
             "questions": self.questions,
             "exam": self.exams,
+            "scan": self.scan,
         }
         self.stack = QStackedWidget()
         layout = QVBoxLayout(self)
@@ -66,6 +70,8 @@ class MainWindow(QWidget):
         for page in self._features.values():
             page.back.connect(lambda: self.show_page(self.home))
         self.exams.create.connect(lambda: self.show_page(self.exam_editor))
+        self.exams.grade.connect(self._grade_exam)
+        self.scan.open_exams.connect(lambda: self.show_page(self.exams))
         self.exam_editor.back.connect(lambda: self.show_page(self.exams))
         self.exam_editor.created.connect(self._exam_created)
         self.exam_editor.open_questions.connect(lambda: self.show_page(self.questions))
@@ -73,12 +79,20 @@ class MainWindow(QWidget):
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, self._escape)
         self.welcome.on_show()
 
+    def closeEvent(self, event) -> None:
+        self.scan.wait_for_job()
+        super().closeEvent(event)
+
     def _escape(self) -> None:
         page = self.stack.currentWidget()
         if page is self.exam_editor:
             page.leave()
         elif page not in (self.welcome, self.home):
             self.show_page(self.home)
+
+    def _grade_exam(self, exam_id: int) -> None:
+        self.scan.exam_id = exam_id
+        self.show_page(self.scan)
 
     def _exam_created(self, exam_id: int) -> None:
         self.show_page(self.exams)

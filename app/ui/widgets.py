@@ -9,7 +9,7 @@ from PySide6.QtCore import (
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
     QHBoxLayout,
@@ -202,6 +202,45 @@ class SoundButton(QPushButton):
         text = "Âm thanh đang bật" if on else "Âm thanh đang tắt"
         self.setToolTip(text)
         self.setAccessibleName(text)
+
+
+class Tile(QAbstractButton):
+    """Ô bấm để lọc. Ô đang chọn có viền cam đậm và nền cam nhạt."""
+
+    def __init__(self, name: str):
+        super().__init__()
+        self.setCheckable(True)
+        self.setAccessibleName(name)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.clicked.connect(lambda: sound.play("click"))
+
+    def paint_frame(self, painter: QPainter) -> QRectF:
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        active = self.isChecked()
+        painter.setBrush(QColor(theme.ACCENT_SOFT if active else theme.SURFACE))
+        edge = theme.ACCENT if active or self.underMouse() else theme.BORDER
+        if self.hasFocus():
+            edge = theme.MOSS
+        painter.setPen(QPen(QColor(edge), 2 if active or self.hasFocus() else 1))
+        painter.drawRoundedRect(rect, 14, 14)
+        return rect
+
+    def enterEvent(self, event) -> None:
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self.update()
+        super().leaveEvent(event)
+
+    @staticmethod
+    def bold_font(size: int = 14) -> QFont:
+        font = QFont(theme.FONT_FAMILY)
+        font.setPixelSize(size)
+        font.setWeight(QFont.Weight.DemiBold)
+        return font
 
 
 class Stepper(QWidget):

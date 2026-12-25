@@ -1,15 +1,13 @@
 """Ngân hàng câu hỏi: tổng quan theo chủ đề, tìm, lọc, xem, soạn, duyệt, nhập Excel."""
 
 from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPen, QShortcut
+from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractButton,
     QComboBox,
     QGridLayout,
     QHBoxLayout,
     QLineEdit,
     QScrollArea,
-    QSizePolicy,
     QStackedWidget,
     QStyle,
     QVBoxLayout,
@@ -28,7 +26,7 @@ from app.core.questions import (
     sort_questions,
 )
 from app.importers.question_excel import sample_questions
-from app.ui import dialogs, icons, sound, theme
+from app.ui import dialogs, icons, theme
 from app.ui.forms import fill_filter
 from app.ui.levels import LEVEL_COLORS, paint_level_bar
 from app.ui.pages.question_dialogs import (
@@ -46,7 +44,7 @@ from app.ui.table import (
     paint_text,
     paint_two_lines,
 )
-from app.ui.widgets import SHADOW_MARGIN, PageHeader, Panel, button, label
+from app.ui.widgets import SHADOW_MARGIN, PageHeader, Panel, Tile, button, label
 
 # (tiêu đề, khóa sắp xếp, độ rộng)
 COLUMNS = (
@@ -115,51 +113,19 @@ def _cells(row: int, question: Question) -> tuple[str, ...]:
     )
 
 
-class _Tile(QAbstractButton):
-    """Ô tổng quan bấm để lọc. Ô đang chọn có viền cam đậm và nền cam nhạt."""
+class _CountTile(Tile):
+    """Ô tổng quan có số câu theo mức độ."""
 
     def __init__(self, name: str):
-        super().__init__()
+        super().__init__(name)
         self.counts = level_counts([])
-        self.setCheckable(True)
-        self.setAccessibleName(name)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.clicked.connect(lambda: sound.play("click"))
 
     @property
     def total(self) -> int:
         return sum(self.counts.values())
 
-    def _paint_frame(self, painter: QPainter) -> QRectF:
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        rect = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        active = self.isChecked()
-        painter.setBrush(QColor(theme.ACCENT_SOFT if active else theme.SURFACE))
-        edge = theme.ACCENT if active or self.underMouse() else theme.BORDER
-        if self.hasFocus():
-            edge = theme.MOSS
-        painter.setPen(QPen(QColor(edge), 2 if active or self.hasFocus() else 1))
-        painter.drawRoundedRect(rect, 14, 14)
-        return rect
 
-    def enterEvent(self, event) -> None:
-        self.update()
-        super().enterEvent(event)
-
-    def leaveEvent(self, event) -> None:
-        self.update()
-        super().leaveEvent(event)
-
-    @staticmethod
-    def _bold(size: int = 14) -> QFont:
-        font = QFont(theme.FONT_FAMILY)
-        font.setPixelSize(size)
-        font.setWeight(QFont.Weight.DemiBold)
-        return font
-
-
-class TopicTile(_Tile):
+class TopicTile(_CountTile):
     def __init__(self, topic: Topic):
         super().__init__(topic.name)
         self.topic = topic
@@ -167,7 +133,7 @@ class TopicTile(_Tile):
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
-        rect = self._paint_frame(painter)
+        rect = self.paint_frame(painter)
         left = int(rect.left()) + 12
         if rect.width() >= 220:  # ô hẹp bỏ biểu tượng để đủ chỗ cho tên chủ đề
             circle = QRectF(rect.left() + 10, rect.center().y() - 16, 32, 32)
@@ -176,7 +142,7 @@ class TopicTile(_Tile):
             painter.drawEllipse(circle)
             icons.paint_icon(painter, self.topic.icon, circle.adjusted(7, 7, -7, -7), theme.MOSS)
             left = int(circle.right()) + 10
-        painter.setFont(self._bold(16))
+        painter.setFont(self.bold_font(16))
         painter.setPen(QColor(theme.TEXT))
         count = str(self.total)
         width = painter.fontMetrics().horizontalAdvance(count)
@@ -190,7 +156,7 @@ class TopicTile(_Tile):
         paint_level_bar(painter, bar, self.counts)
 
 
-class SummaryTile(_Tile):
+class SummaryTile(_CountTile):
     """Ô toàn bộ ngân hàng: tổng số câu, số câu đã duyệt và tỷ lệ mức độ."""
 
     def __init__(self):
@@ -199,16 +165,16 @@ class SummaryTile(_Tile):
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
-        rect = self._paint_frame(painter)
+        rect = self.paint_frame(painter)
         left, right = int(rect.left()) + 16, int(rect.right()) - 16
-        painter.setFont(self._bold(30))
+        painter.setFont(self.bold_font(30))
         painter.setPen(QColor(theme.TEXT))
         total = str(self.total)
         width = painter.fontMetrics().horizontalAdvance(total)
         middle = Qt.AlignmentFlag.AlignVCenter
         painter.drawText(QRect(left, 8, width + 4, 40), middle, total)
         x = left + width + 12
-        painter.setFont(self._bold())
+        painter.setFont(self.bold_font())
         painter.drawText(QRect(x, 8, right - x, 20), middle, "câu hỏi")
         painter.setFont(self.font())
         painter.setPen(QColor(theme.TEXT_MUTED))

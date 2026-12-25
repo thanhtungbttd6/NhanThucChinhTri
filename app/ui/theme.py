@@ -188,6 +188,10 @@ QScrollBar::handle:vertical {{ min-height: 36px; }}
 QScrollBar::handle:horizontal {{ min-width: 36px; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QProgressBar {{
+    background: {BORDER}; border: none; border-radius: 4px; max-height: 8px; min-height: 8px;
+}}
+QProgressBar::chunk {{ background: {ACCENT}; border-radius: 4px; }}
 QToolTip {{
     background: {TEXT}; color: {SURFACE}; border: none; padding: 6px 8px;
 }}

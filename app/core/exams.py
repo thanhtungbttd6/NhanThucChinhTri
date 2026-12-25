@@ -7,6 +7,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
+from app.core.grading import Thresholds
 from app.core.questions import LETTERS, LEVELS, Question
 from app.core.vietnamese import fold, normalize_text
 
@@ -57,7 +58,8 @@ class Exam:
     question_count: int
     variant_count: int
     participant_count: int
-    created_at: str = ""
+    graded_count: int = 0
+    thresholds: Thresholds = Thresholds()
 
 
 @dataclass(frozen=True)

@@ -54,7 +54,10 @@ tests/
 - Các bước đọc: tìm 4 mã góc → nắn phẳng (8 px/mm) → chia cho nền để khử bóng → đo độ đen từng ô → đọc QR.
 - QR có thể không đọc được dù ô tô vẫn rõ: in thêm mã số bằng chữ và cho cán bộ chọn người thủ công.
 - Phiếu thiếu mã góc, câu bỏ trống, câu tô nhiều ô hoặc độ đen lưng chừng đưa vào danh sách "Cần xem lại". Không đoán im lặng.
-- Xử lý ảnh ở luồng nền (`QThreadPool`), từng ảnh một để tiết kiệm bộ nhớ.
+- Ô có mực từ 50% diện tích là đã tô, 20–50% là lưng chừng (`core/grading.py`). Mới thử bằng ảnh giả, cần chỉnh lại theo ảnh thật.
+- Phiếu có câu cần xem lại được ghi ngay nhưng `confirmed = 0`, chưa tính vào thống kê cho đến khi cán bộ xác nhận.
+- Ảnh đã nắn phẳng lưu ở thư mục `scans` cạnh tệp dữ liệu, tên là id bài.
+- Xử lý ảnh ở luồng nền (`ScanJob`), từng ảnh một để tiết kiệm bộ nhớ; ghi dữ liệu ở luồng chính.
 - Đọc ảnh bằng `np.fromfile` + `cv2.imdecode`, vì `cv2.imread` có thể lỗi với đường dẫn tiếng Việt trên Windows.
 
 ## Giao diện

@@ -1,14 +1,17 @@
 """Đọc phiếu trả lời từ ảnh chụp: tìm khung, nắn phẳng, đo độ đen, đọc mã phiếu."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
 import numpy as np
+import pypdfium2
 
 from app.sheet import layout as sl
 
 PX = 8  # số điểm ảnh trên 1 mm sau khi nắn phẳng
+PAD = 2  # mm viền giữ lại quanh khung
 MAX_SIDE = 3000
 DARK = 150  # sau khi khử bóng, nhỏ hơn mức này là có mực
 
@@ -18,11 +21,35 @@ class SheetScan:
     layout: sl.SheetLayout
     code: str  # rỗng nếu không đọc được QR
     fill: np.ndarray  # (số câu, 4): tỷ lệ diện tích có mực trong từng ô, 0 đến 1
+    image: np.ndarray  # ảnh xám khung phiếu đã nắn phẳng, PX điểm ảnh trên 1 mm
+
+    def jpeg(self) -> bytes:
+        return cv2.imencode(".jpg", self.image, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+
+
+def load_pages(path: Path) -> Iterator[np.ndarray]:
+    """Các trang ảnh xám trong tệp: ảnh thường có một trang, PDF từ máy quét có thể nhiều trang."""
+    suffix = path.suffix.lower()
+    if suffix in (".heic", ".heif"):
+        raise ValueError("Ảnh HEIC của iPhone chưa đọc được. Hãy chuyển sang JPG.")
+    if suffix != ".pdf":
+        yield load_image(path)
+        return
+    try:
+        pdf = pypdfium2.PdfDocument(path.read_bytes())
+    except pypdfium2.PdfiumError as error:
+        raise ValueError("Tệp PDF bị hỏng hoặc có mật khẩu.") from error
+    with pdf:
+        for page in pdf:
+            scale = min(200 / 72, MAX_SIDE / max(page.get_size()))
+            image = page.render(scale=scale, grayscale=True).to_numpy()
+            yield image.reshape(image.shape[:2]).copy()
 
 
 def load_image(path: Path) -> np.ndarray:
     """Đọc ảnh xám. Dùng imdecode vì imread có thể lỗi với đường dẫn tiếng Việt."""
-    image = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_GRAYSCALE)
+    data = np.fromfile(path, np.uint8)
+    image = cv2.imdecode(data, cv2.IMREAD_GRAYSCALE) if data.size else None
     if image is None:
         raise ValueError("Tệp không phải ảnh hoặc bị hỏng.")
     return image
@@ -34,7 +61,7 @@ def read_sheet(image: np.ndarray) -> SheetScan:
     if scale < 1:
         image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     layout, corners = _find_frame(image)
-    pad = 2  # mm, giữ viền trắng quanh mã
+    pad = PAD
     size = (round((sl.FRAME_WIDTH + 2 * pad) * PX), round((layout.height + 2 * pad) * PX))
     source, target = [], []
     for marker, (x, y) in layout.markers.items():
@@ -56,7 +83,7 @@ def read_sheet(image: np.ndarray) -> SheetScan:
             x, y = (round((v + pad) * PX) for v in layout.bubble(question, option))
             patch = clean[y - radius : y + radius + 1, x - radius : x + radius + 1]
             fill[question, option] = np.mean(patch[disk] < DARK)
-    return SheetScan(layout, _read_code(flat, pad), fill)
+    return SheetScan(layout, _read_code(flat, clean), fill, flat)
 
 
 def _find_frame(image: np.ndarray) -> tuple[sl.SheetLayout, dict[int, np.ndarray]]:
@@ -70,13 +97,19 @@ def _find_frame(image: np.ndarray) -> tuple[sl.SheetLayout, dict[int, np.ndarray
     for layout in sl.LAYOUTS:
         if all(marker in corners for marker in layout.markers):
             return layout, corners
-    raise ValueError("Không thấy đủ 4 góc khung phiếu.")
+    raise ValueError("Không thấy đủ 4 góc khung phiếu. Hãy chụp lại, lấy đủ cả khung.")
 
 
-def _read_code(flat: np.ndarray, pad: int) -> str:
-    left, top = (round((v + pad - 2) * PX) for v in (sl.QR_LEFT, sl.QR_TOP))
+def _read_code(*images: np.ndarray) -> str:
+    """Đọc QR, thử lần lượt từng ảnh ở vài cỡ vì ảnh mờ có khi chỉ đọc được ở một cỡ."""
+    left, top = (round((v + PAD - 2) * PX) for v in (sl.QR_LEFT, sl.QR_TOP))
     side = round((sl.QR_SIZE + 4) * PX)
-    crop = flat[top : top + side, left : left + side]
-    crop = cv2.copyMakeBorder(crop, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=255)
-    text, *_ = cv2.QRCodeDetector().detectAndDecode(crop)
-    return text.removeprefix(sl.QR_PREFIX) if text.startswith(sl.QR_PREFIX) else ""
+    for scale in (1, 2, 1.5):
+        for image in images:
+            crop = image[top : top + side, left : left + side]
+            crop = cv2.copyMakeBorder(crop, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=255)
+            crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+            text, *_ = cv2.QRCodeDetector().detectAndDecode(crop)
+            if text.startswith(sl.QR_PREFIX):
+                return text.removeprefix(sl.QR_PREFIX)
+    return ""

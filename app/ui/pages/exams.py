@@ -17,9 +17,9 @@ COLUMNS = (
     ("Ngày kiểm tra", "date", 140),
     ("Người dự", "people", 116),
     ("Số câu", "questions", 100),
-    ("Thời gian", "minutes", 112),
+    ("Đã chấm", "graded", 112),
     ("Mã đề", "variants", 100),
-    ("Thao tác", None, 180),
+    ("Thao tác", None, 218),
 )
 NAME, VARIANTS = 1, 6
 SORT_KEYS = {
@@ -27,7 +27,7 @@ SORT_KEYS = {
     "date": lambda e: (e.exam_date, e.id),
     "people": lambda e: e.participant_count,
     "questions": lambda e: e.question_count,
-    "minutes": lambda e: e.minutes,
+    "graded": lambda e: e.graded_count,
     "variants": lambda e: e.variant_count,
 }
 
@@ -35,6 +35,7 @@ SORT_KEYS = {
 class ExamDelegate(RowDelegate):
     actions = (
         ("view", "eye", "Xem người dự và phiếu"),
+        ("scan", "camera", "Chấm phiếu"),
         ("print", "printer", "Tải tệp in"),
         ("rename", "pencil", "Đổi tên"),
         ("delete", "trash-2", "Xóa"),
@@ -60,7 +61,7 @@ def _cells(row: int, exam: Exam) -> tuple[str, ...]:
         f"{exam.exam_date:%d/%m/%Y}",
         f"{exam.participant_count} người",
         f"{exam.question_count} câu",
-        f"{exam.minutes} phút",
+        f"{exam.graded_count}/{exam.participant_count}",
         f"{exam.variant_count} mã",
         "",
     )
@@ -69,6 +70,7 @@ def _cells(row: int, exam: Exam) -> tuple[str, ...]:
 class ExamsPage(QWidget):
     back = Signal()
     create = Signal()
+    grade = Signal(int)
 
     def __init__(self, repository):
         super().__init__()
@@ -168,6 +170,7 @@ class ExamsPage(QWidget):
     def _act(self, name: str, row: int) -> None:
         action = {
             "view": self.view,
+            "scan": lambda exam: self.grade.emit(exam.id),
             "print": self.export,
             "rename": self.rename,
             "delete": self.delete,
@@ -207,8 +210,8 @@ class ExamsPage(QWidget):
 
     def delete(self, exam: Exam) -> None:
         text = (
-            f"{exam.name}\nĐề, mã đề và phiếu của {exam.participant_count} người sẽ bị xóa. "
-            "Phiếu đã in của đợt này sẽ không chấm được nữa."
+            f"{exam.name}\nĐề, mã đề, phiếu và kết quả của {exam.participant_count} người "
+            "sẽ bị xóa. Phiếu đã in của đợt này sẽ không chấm được nữa."
         )
         if dialogs.confirm(self, "delete", "Xóa đợt kiểm tra này?", text, "Xóa"):
             self.repo.delete([exam.id])

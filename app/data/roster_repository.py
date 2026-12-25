@@ -21,12 +21,13 @@ class RosterRepository:
             SELECT s.id, s.full_name, s.rank, s.position, s.hometown, s.squad,
                    s.sub_unit_id, u.name AS sub_unit_name
             FROM soldiers s JOIN sub_units u ON u.id = s.sub_unit_id
+            WHERE s.hidden = 0
             """
         )
         return [Soldier(**row) for row in rows]
 
     def count(self) -> int:
-        return self.db.query("SELECT COUNT(*) AS n FROM soldiers")[0]["n"]
+        return self.db.query("SELECT COUNT(*) AS n FROM soldiers WHERE hidden = 0")[0]["n"]
 
     def add(self, sub_unit_id: int, item: SoldierInput) -> int:
         self.add_many(sub_unit_id, [item])
@@ -69,8 +70,15 @@ class RosterRepository:
             )
 
     def delete(self, soldier_ids: Iterable[int]) -> None:
+        """Xóa hồ sơ. Người đã có kết quả kiểm tra chỉ bị ẩn để giữ lịch sử."""
+        graded = """SELECT 1 FROM exam_papers p JOIN results r ON r.paper_id = p.id
+                    WHERE p.soldier_id = soldiers.id"""
+        ids = [(i,) for i in soldier_ids]
         with self.db.transaction() as db:
-            db.executemany("DELETE FROM soldiers WHERE id = ?", [(i,) for i in soldier_ids])
+            db.executemany(
+                f"UPDATE soldiers SET hidden = 1 WHERE id = ? AND EXISTS ({graded})", ids
+            )
+            db.executemany("DELETE FROM soldiers WHERE id = ? AND hidden = 0", ids)
 
     # --- Đơn vị trực thuộc ---
 
@@ -78,7 +86,7 @@ class RosterRepository:
         rows = self.db.query(
             """
             SELECT u.id, u.name, COUNT(s.id) AS soldier_count
-            FROM sub_units u LEFT JOIN soldiers s ON s.sub_unit_id = u.id
+            FROM sub_units u LEFT JOIN soldiers s ON s.sub_unit_id = u.id AND s.hidden = 0
             GROUP BY u.id
             """
         )
@@ -104,5 +112,6 @@ class RosterRepository:
                 db.execute("DELETE FROM sub_units WHERE id = ?", (sub_unit_id,))
         except sqlite3.IntegrityError as error:
             raise ValueError(
-                "Đơn vị vẫn còn chiến sĩ. Hãy chuyển hoặc xóa chiến sĩ trước."
+                "Đơn vị vẫn còn chiến sĩ, hoặc còn người đã xóa "
+                "nhưng được giữ lại kết quả kiểm tra."
             ) from error

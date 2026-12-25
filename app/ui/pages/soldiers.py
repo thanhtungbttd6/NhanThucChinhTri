@@ -292,7 +292,7 @@ class SoldiersPage(QWidget):
             rest = len(soldiers) - 3
             detail = f"{names} và {rest} người khác." if rest > 0 else f"{names}."
             done = f"Đã xóa {len(soldiers)} chiến sĩ"
-        text = f"{detail}\nHồ sơ đã xóa không khôi phục được trong phần mềm."
+        text = f"{detail}\nHồ sơ đã xóa không khôi phục được. Kết quả kiểm tra cũ vẫn được giữ."
         if dialogs.confirm(self, "delete", title, text, "Xóa"):
             self.repo.delete(s.id for s in soldiers)
             self.reload()

@@ -16,16 +16,20 @@ out = Path(sys.argv[1])
 width, height, scale = (sys.argv[2:5] + ["1366", "728", "1"][len(sys.argv[2:5]) :])[:3]
 os.environ["QT_SCALE_FACTOR"] = scale
 
+import numpy as np  # noqa: E402
+from fake_photos import answered_photo  # noqa: E402
 from make_sample import people  # noqa: E402
 from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtGui import QPainter  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from app.core.grading import read_marks  # noqa: E402
 from app.core.questions import APPROVED  # noqa: E402
 from app.core.roster import SoldierInput  # noqa: E402
 from app.data.database import Database  # noqa: E402
 from app.importers.question_excel import QuestionRow, sample_questions  # noqa: E402
+from app.sheet.reader import read_sheet  # noqa: E402
 from app.ui import dialogs, sound, theme  # noqa: E402
 from app.ui.pages.exam_dialogs import ExamViewDialog, ExportDialog  # noqa: E402
 from app.ui.pages.question_dialogs import (  # noqa: E402
@@ -34,6 +38,7 @@ from app.ui.pages.question_dialogs import (  # noqa: E402
     QuestionViewDialog,
     TopicsDialog,
 )
+from app.ui.pages.scan_dialogs import AssignDialog, ResultDialog  # noqa: E402
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog  # noqa: E402
 from app.ui.window import MainWindow  # noqa: E402
 
@@ -185,6 +190,35 @@ dialog_shot("37-chi-tiet", ExamViewDialog(page, page.repo, exam))
 dialog_shot(
     "38-tai-tep", ExportDialog(page, exam, page.repo.variants(exam.id), page.repo.papers(exam.id))
 )
+
+rng = np.random.default_rng(7)
+page = window.scan
+page.exam_id = exam.id
+window.show_page(page)
+shot("40-cham-phieu-trong")
+for paper in page.exams.papers(exam.id)[:24]:
+    key, skill = page.repo.key(paper.id), rng.uniform(0.4, 1.1)
+    answers = [k if rng.random() < skill else str(rng.choice(list("ABCD"))) for k in key]
+    if paper.number % 6 == 1:
+        answers[3], answers[11], answers[24] = "-*~"
+    photo = answered_photo(exam, paper, "".join(answers), rng, rng.uniform(-6, 6))
+    scan = read_sheet(photo)
+    marks = read_marks(scan.fill[: exam.question_count])
+    page.repo.save(paper.id, marks.answers, marks.doubts, not marks.doubts, scan.jpeg())
+page.reload()
+shot("41-cham-phieu")
+page._toggle_filter("good")
+shot("42-loc-kha")
+page._toggle_filter("good")
+review = [r for r in page._all if r.status == "review"]
+dialog_shot("43-xem-lai", ResultDialog(page, page.repo, page.exam, review, 0))
+dialog_shot("44-nhap-tay", ResultDialog(page, page.repo, page.exam, page._all, 26))
+dialog_shot("45-chon-nguoi", AssignDialog(page, "IMG_0012.jpg", scan.image, page.exam, page._all))
+page.progress.setRange(0, 30)
+page._set_busy(True)
+page._advance(12)
+shot("46-dang-doc")
+page._set_busy(False)
 window.show_page(window.home)
 window.home.cards["soldiers"].setFocus(Qt.FocusReason.TabFocusReason)
 shot("12-trang-chu")
