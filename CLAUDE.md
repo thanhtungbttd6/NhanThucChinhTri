@@ -16,7 +16,7 @@ Trả lời người dùng và viết chữ trên giao diện bằng tiếng Vi�
 
 Python 3.12–3.13 64-bit, PySide6 Widgets, `sqlite3` có sẵn, OpenCV, PyInstaller dạng thư mục (`--onedir`, mở nhanh hơn `--onefile`). Phiên bản khóa trong `requirements.txt`; chỉ thêm thư viện khi thật cần.
 
-## Cấu trúc dự kiến
+## Cấu trúc
 
 ```
 main.py          điểm khởi chạy
@@ -27,6 +27,7 @@ app/importers/   Excel, Word, PDF
 app/ui/          cửa sổ, trang, thành phần dùng chung, theme.py
 assets/          phông chữ, icon SVG, hình minh họa
 samples/         tệp mẫu, dữ liệu giả
+tools/           tạo âm thanh, icon, dữ liệu giả, chụp màn hình
 tests/
 ```
 
@@ -40,6 +41,9 @@ tests/
 - Khi sinh đề, lưu nguyên văn câu hỏi, thứ tự phương án và đáp án vào đợt đó. Sửa ngân hàng không ảnh hưởng đề đã sinh.
 - Tỷ lệ đạt = số người đạt ÷ số người đã thi. Người vắng thống kê riêng.
 - Thi lại tạo bài mới, không ghi đè. Nhập trùng phiếu thì hỏi, không tự thay.
+
+- Danh sách chiến sĩ: chỉ họ tên và đơn vị là bắt buộc. Tên xếp theo tên gọi trước; cấp bậc xếp theo quân hàm. Nhập Excel bỏ qua dòng lỗi, báo số dòng, không nhập trùng họ tên và quê quán trong cùng đơn vị.
+- Khi đã có bảng bài làm: không xóa hẳn chiến sĩ có lịch sử kiểm tra, chỉ ẩn khỏi danh sách.
 
 ## Phiếu trả lời và đọc ảnh
 
@@ -72,6 +76,10 @@ Hiện đại, nghiêm túc, dễ đọc, không trang trí thừa.
 - Dùng được ở 1366×768 và ở tỷ lệ hiển thị Windows 125%, 150%.
 - Danh sách dài dùng `QAbstractTableModel`, không tạo widget cho từng dòng.
 
+- Dùng lại thành phần có sẵn: `widgets.button`, `Panel`, `FeatureCard`, `PageHeader`; `dialogs.inform`, `confirm`, `toast`, `OverlayDialog`. Không dùng `QMessageBox` khi cửa sổ chính đã mở.
+- Bóng đổ vẽ qua `paint_card`, không dùng `QGraphicsDropShadowEffect` (làm mờ chữ và chậm).
+- Âm thanh gọi qua `sound.play`; hộp thoại và nút đã tự phát tiếng. Chỉ có tiếng trên Windows (`winsound`).
+
 ## Lệnh
 
 ```bash
@@ -79,9 +87,11 @@ python -m pip install -r requirements.txt
 python main.py
 python -m pytest -q tests/test_x.py   # chạy test liên quan trước, cả bộ khi xong việc
 ruff check . && ruff format .
+python tools/screenshots.py /tmp/anh            # chụp mọi màn hình ở 1366×728
+python tools/screenshots.py /tmp/anh 1093 583 1.25   # màn hình nhỏ, tỷ lệ 125%
 ```
 
-Trên Linux không có màn hình: đặt `QT_QPA_PLATFORM=offscreen` và cài `libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1`. Kiểm tra giao diện bằng `widget.grab().save(...)` rồi xem ảnh. PyInstaller không đóng gói chéo: bản `.exe` phải tạo trên Windows.
+Trên Linux không có màn hình: đặt `QT_QPA_PLATFORM=offscreen` và cài `libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1`. PyInstaller không đóng gói chéo: bản `.exe` phải tạo trên Windows.
 
 ## Cách làm việc
 

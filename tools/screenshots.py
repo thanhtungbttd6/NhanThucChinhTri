@@ -1,0 +1,106 @@
+"""Chụp các màn hình với dữ liệu giả để xem lại giao diện.
+
+Chạy: python tools/screenshots.py THƯ_MỤC [rộng cao tỷ_lệ]
+"""
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+out = Path(sys.argv[1])
+width, height, scale = (sys.argv[2:5] + ["1366", "728", "1"][len(sys.argv[2:5]) :])[:3]
+os.environ["QT_SCALE_FACTOR"] = scale
+
+from make_sample import people  # noqa: E402
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtGui import QPainter  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from app.core.roster import SoldierInput  # noqa: E402
+from app.data.database import Database  # noqa: E402
+from app.ui import dialogs, sound, theme  # noqa: E402
+from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog  # noqa: E402
+from app.ui.window import MainWindow  # noqa: E402
+
+app = QApplication([])
+theme.apply(app)
+out.mkdir(parents=True, exist_ok=True)
+folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+database = Database(Path(folder.name) / "data.db")
+window = MainWindow(database)
+sound.set_enabled(False)
+window.resize(int(width), int(height))
+window.show()
+
+
+def shot(name: str, overlay=None) -> None:
+    QTest.qWait(500)
+    image = window.grab()
+    if overlay:
+        painter = QPainter(image)
+        overlay.render(painter, QPoint(0, 0), renderFlags=overlay.RenderFlag.DrawChildren)
+        painter.end()
+    image.save(str(out / f"{name}.png"))
+
+
+def dialog_shot(name: str, dialog) -> None:
+    dialog.show()
+    shot(name, dialog)
+    dialog.close()
+
+
+shot("1-chao")
+window.show_page(window.home)
+shot("2-trang-chu-trong")
+page = window.soldiers
+window.show_page(page)
+shot("3-danh-sach-trong")
+for unit, seed in zip(page.repo.sub_units(), (2, 3, 4), strict=True):
+    page.repo.add_many(
+        unit.id,
+        [SoldierInput(n, r, p, h, s) for n, r, p, h, s in people(28, seed)],
+    )
+page.reload()
+shot("4-danh-sach")
+page.table.selectRow(1)
+page.table.selectionModel().select(
+    page.model.index(3, 0),
+    page.table.selectionModel().SelectionFlag.Select
+    | page.table.selectionModel().SelectionFlag.Rows,
+)
+page.search.setText("hải")
+page.table.selectAll()
+shot("5-tim-kiem")
+page.clear_filters()
+dialogs.toast(window, "Đã thêm Nguyễn Văn An")
+shot("6-thong-bao")
+dialog_shot("7-sua", SoldierDialog(page, page.repo, page._all, page.model.rows[0], None))
+invalid = SoldierDialog(page, page.repo, page._all, None, None)
+invalid.save()
+dialog_shot("8-them-loi", invalid)
+dialog_shot("9-don-vi", SubUnitsDialog(page, page.repo))
+importer = ImportDialog(page, page.repo, page.repo.sub_units()[0].id)
+importer.load(ROOT / "samples" / "danh-sach-chien-si-gia.xlsx")
+importer.model.rows[2].errors.append("Thiếu họ và tên")
+importer.model.rows[4].warnings.append("Trùng họ tên, khác quê quán")
+importer._refresh()
+dialog_shot("10-nhap-excel", importer)
+for index, (kind, title, text, accept, cancel) in enumerate(
+    (
+        ("delete", "Xóa chiến sĩ này?", "Hồ sơ đã xóa không khôi phục được.", "Xóa", "Hủy"),
+        ("success", "Nhập danh sách thành công", "Đã thêm 30 chiến sĩ.", "Đã hiểu", ""),
+        ("error", "Chưa đọc được danh sách", "Tệp hỏng hoặc có mật khẩu.", "Đã hiểu", ""),
+        ("warning", "Trùng họ tên", "Trung đội 1 đã có Lê An.", "Vẫn lưu", "Xem lại"),
+    )
+):
+    dialog_shot(
+        f"11-hop-thoai-{index}", dialogs.MessageDialog(window, kind, title, text, accept, cancel)
+    )
+window.show_page(window.home)
+window.home.cards["soldiers"].setFocus(Qt.FocusReason.TabFocusReason)
+shot("12-trang-chu")
+database.close()

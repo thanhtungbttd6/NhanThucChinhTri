@@ -2,7 +2,7 @@
 
 Ứng dụng Windows chạy offline, giúp cán bộ cấp đại đội tổ chức kiểm tra trắc nghiệm nhận thức chính trị: soạn ngân hàng câu hỏi, in đề, chấm phiếu tô từ ảnh chụp, lưu kết quả từng quân nhân và thống kê.
 
-> **Trạng thái:** đang chuẩn bị, chưa có mã ứng dụng. Các mục dưới đây là phạm vi của bản đầu tiên.
+> **Trạng thái:** đã có màn hình chào, trang chủ và danh sách chiến sĩ. Các chức năng còn lại đang được xây dựng.
 
 ## Quy trình sử dụng
 
@@ -42,11 +42,24 @@ git clone https://github.com/thanhtungbttd6/NhanThucChinhTri.git
 cd NhanThucChinhTri
 py -3.13 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python main.py
+```
+
+Dữ liệu nằm trong `%LOCALAPPDATA%\NhanThucChinhTri`. Thư mục `backups` ở đó giữ bản sao của 10 ngày dùng gần nhất.
+
+Để thử nhanh phần nhập Excel, dùng `samples/danh-sach-chien-si-gia.xlsx`. Toàn bộ tên trong tệp là giả.
+
+## Tạo bản chạy cho Windows
+
+Mỗi lần đẩy mã lên GitHub, quy trình "Bản Windows" chạy kiểm thử trên Windows rồi tạo tệp zip chứa ứng dụng. Tải ở tab **Actions**. Muốn tự tạo trên máy:
+
+```powershell
+.venv\Scripts\pyinstaller --noconfirm nhanthuc.spec
 ```
 
 ## Công nghệ
 
-Python, PySide6 (giao diện), SQLite (dữ liệu), OpenCV (đọc phiếu), PyInstaller (đóng gói). Quy ước thiết kế và viết mã nằm trong [CLAUDE.md](CLAUDE.md).
+Python, PySide6 (giao diện), SQLite (dữ liệu), OpenCV (đọc phiếu), PyInstaller (đóng gói). Phông chữ Be Vietnam Pro (OFL), icon Lucide (ISC). Quy ước thiết kế và viết mã nằm trong [CLAUDE.md](CLAUDE.md).
 
 ## An toàn dữ liệu
 
