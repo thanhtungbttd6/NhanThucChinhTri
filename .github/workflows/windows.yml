@@ -20,6 +20,12 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+      - name: Chạy thử chay.bat hai lần
+        shell: cmd
+        run: |
+          call chay.bat --chi-cai-dat || exit /b 1
+          call chay.bat --chi-cai-dat || exit /b 1
+          .venv\Scripts\python -m pytest -q tests/test_ui.py
       - run: python -m pip install -r requirements.txt
       - run: ruff check .
       - run: python -m pytest -q

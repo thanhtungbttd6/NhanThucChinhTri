@@ -84,7 +84,7 @@ Hiện đại, nghiêm túc, dễ đọc, không trang trí thừa.
 
 ```bash
 python -m pip install -r requirements.txt
-python main.py
+python main.py                         # người dùng chạy bằng chay.bat hoặc F5 trong VS Code
 python -m pytest -q tests/test_x.py   # chạy test liên quan trước, cả bộ khi xong việc
 ruff check . && ruff format .
 python tools/screenshots.py /tmp/anh            # chụp mọi màn hình ở 1366×728

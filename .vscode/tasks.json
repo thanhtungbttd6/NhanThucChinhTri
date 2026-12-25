@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Chuẩn bị thư viện",
+      "type": "process",
+      "command": "cmd",
+      "args": ["/c", "chay.bat", "--chi-cai-dat"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": []
+    }
+  ]
+}

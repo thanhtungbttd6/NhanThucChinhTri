@@ -33,16 +33,25 @@ Câu hỏi tạo từ PDF dựa trên quy tắc (điền khuyết, mốc thời 
 - Windows 10 hoặc 11, bản 64-bit. Người dùng cuối không cần cài Python.
 - Máy in và điện thoại hoặc máy ảnh để chụp phiếu.
 
-## Cài môi trường phát triển (Windows)
+## Chạy từ mã nguồn (Windows, VS Code)
 
-Cần Python 3.12 hoặc 3.13, bản 64-bit.
+Cần cài sẵn [Git](https://git-scm.com/download/win) và [Python 3.13 bản 64-bit](https://www.python.org/downloads/windows/).
+
+Lần đầu:
 
 ```powershell
-git clone https://github.com/thanhtungbttd6/NhanThucChinhTri.git
+git clone -b claude/project-thread-bg0hpq https://github.com/thanhtungbttd6/NhanThucChinhTri.git
 cd NhanThucChinhTri
-py -3.13 -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python main.py
+.\chay.bat
+```
+
+`chay.bat` tự tạo `.venv`, tải thư viện rồi mở phần mềm. Thư viện chỉ tải lại khi `requirements.txt` thay đổi. Trong VS Code, mở thư mục này và bấm **F5** cũng chạy như vậy.
+
+Các lần sau, lấy bản mới rồi chạy:
+
+```powershell
+git pull
+.\chay.bat
 ```
 
 Dữ liệu nằm trong `%LOCALAPPDATA%\NhanThucChinhTri`. Thư mục `backups` ở đó giữ bản sao của 10 ngày dùng gần nhất.
