@@ -12,7 +12,7 @@ from app.ui.widgets import FeatureCard, SoundButton, label
 # khóa, tên, mô tả, hình, đã dùng được
 FEATURES = (
     ("soldiers", "Danh sách chiến sĩ", "Hồ sơ, tìm kiếm, nhập từ Excel", True),
-    ("questions", "Ngân hàng câu hỏi", "Soạn và phân loại câu hỏi", False),
+    ("questions", "Ngân hàng câu hỏi", "Soạn, phân loại, duyệt câu", True),
     ("pdf", "Tạo câu hỏi từ PDF", "Gợi ý câu hỏi từ bài giảng", False),
     ("exam", "Đợt kiểm tra", "Tạo đề, in đề và phiếu trả lời", False),
     ("scan", "Chấm phiếu", "Chấm tự động từ ảnh phiếu tô", False),
@@ -25,9 +25,10 @@ WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "T
 class HomePage(QWidget):
     open_feature = Signal(str)
 
-    def __init__(self, roster):
+    def __init__(self, roster, questions):
         super().__init__()
         self._roster = roster
+        self._questions = questions
         self._columns = 0
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -103,5 +104,9 @@ class HomePage(QWidget):
         now = date.today()
         self.today.setText(f"{WEEKDAYS[now.weekday()]}, {now:%d/%m/%Y}")
         self.sound_button.refresh()
-        count = self._roster.count()
-        self.cards["soldiers"].set_badge(f"{count} người" if count else "")
+        for key, repository, unit in (
+            ("soldiers", self._roster, "người"),
+            ("questions", self._questions, "câu"),
+        ):
+            count = repository.count()
+            self.cards[key].set_badge(f"{count} {unit}" if count else "")

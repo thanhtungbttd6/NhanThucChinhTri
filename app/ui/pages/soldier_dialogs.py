@@ -2,41 +2,30 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QStandardPaths, Qt
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
-    QFileDialog,
     QGridLayout,
     QHBoxLayout,
-    QHeaderView,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
-    QTableView,
     QVBoxLayout,
     QWidget,
 )
 
 from app.core.roster import MAX_LENGTH, RANKS, Soldier, SoldierInput, distinct, rank_key
 from app.importers.soldier_excel import ImportRow, read_soldiers, write_template
-from app.ui import dialogs, icons, theme
+from app.ui import dialogs
 from app.ui.dialogs import OverlayDialog
+from app.ui.forms import (
+    NameEntry,
+    NamesDialog,
+    PreviewModel,
+    dialog_title,
+    pick_excel,
+    preview_table,
+    save_template,
+    set_invalid,
+)
 from app.ui.widgets import button, label
-
-EXCEL_FILTER = "Tệp Excel (*.xlsx)"
-
-
-def _title(layout: QVBoxLayout, title: str, text: str) -> None:
-    layout.addWidget(label(title, "title"))
-    layout.addWidget(label(text, "muted", wrap=True))
-    layout.addSpacing(4)
-
-
-def _set_invalid(widget: QWidget, invalid: bool) -> None:
-    widget.setProperty("invalid", invalid)
-    widget.style().unpolish(widget)
-    widget.style().polish(widget)
 
 
 def _unit_box(units, selected: int | None) -> QComboBox:
@@ -51,10 +40,6 @@ def _unit_box(units, selected: int | None) -> QComboBox:
     return box
 
 
-def _documents() -> str:
-    return QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
-
-
 class SoldierDialog(OverlayDialog):
     """Thêm hoặc sửa một hồ sơ."""
 
@@ -66,7 +51,7 @@ class SoldierDialog(OverlayDialog):
         self.saved_id: int | None = None
         self.saved_name = ""
         self.setWindowTitle("Hồ sơ chiến sĩ")
-        _title(
+        dialog_title(
             self.body,
             "Sửa hồ sơ chiến sĩ" if soldier else "Thêm chiến sĩ",
             "Họ và tên, đơn vị là bắt buộc. Các ô khác có thể bổ sung sau.",
@@ -140,7 +125,7 @@ class SoldierDialog(OverlayDialog):
             problems["unit"] = "Chưa chọn đơn vị"
         for key, widget in self.inputs.items():
             self.errors[key].setText(problems.get(key, ""))
-            _set_invalid(widget, key in problems)
+            set_invalid(widget, key in problems)
         if problems:
             self.inputs[next(iter(problems))].setFocus()
             dialogs.sound.play("error")
@@ -179,144 +164,32 @@ class SoldierDialog(OverlayDialog):
         return True
 
 
-class SubUnitsDialog(OverlayDialog):
+class SubUnitsDialog(NamesDialog):
     """Thêm, đổi tên, xóa đơn vị trực thuộc đại đội."""
 
-    def __init__(self, parent, repository):
-        super().__init__(parent, 500)
-        self.repo = repository
-        self.setWindowTitle("Đơn vị trực thuộc")
-        _title(self.body, "Đơn vị trực thuộc", "Các trung đội và bộ phận trực thuộc đại đội.")
-        self.list = QListWidget()
-        self.list.setMinimumHeight(220)
-        self.list.currentItemChanged.connect(self._select)
-        self.body.addWidget(self.list)
-        row = QHBoxLayout()
-        self.name = QLineEdit()
-        self.name.setMaxLength(MAX_LENGTH)
-        self.name.setPlaceholderText("Tên đơn vị")
-        self.name.setAccessibleName("Tên đơn vị")
-        row.addWidget(self.name, 1)
-        self.rename_button = button("Đổi tên", "pencil", on_click=self.rename)
-        row.addWidget(self.rename_button)
-        add = button("Thêm", "plus", "primary", self.add)
-        add.setDefault(True)
-        row.addWidget(add)
-        self.body.addLayout(row)
-        self.error = label("", "error", wrap=True)
-        self.body.addWidget(self.error)
-        foot = QHBoxLayout()
-        self.delete_button = button("Xóa đơn vị", "trash-2", on_click=self.delete)
-        foot.addWidget(self.delete_button)
-        foot.addStretch()
-        close = button("Đóng", on_click=self.accept)
-        close.setAutoDefault(False)
-        foot.addWidget(close)
-        self.body.addLayout(foot)
-        self._reload()
+    title = "Đơn vị trực thuộc"
+    guide = "Các trung đội và bộ phận trực thuộc đại đội."
+    noun = "đơn vị"
 
-    def _reload(self) -> None:
-        self.list.clear()
-        for unit in self.repo.sub_units():
-            item = QListWidgetItem(
-                icons.icon("users", theme.MOSS), f"{unit.name}  ({unit.soldier_count} người)"
-            )
-            item.setData(Qt.ItemDataRole.UserRole, unit)
-            self.list.addItem(item)
-        self.name.clear()
-        self.error.clear()
-        self._select()
+    def entries(self) -> list[NameEntry]:
+        return [
+            NameEntry(u.id, u.name, "users", u.soldier_count, "người")
+            for u in self.repo.sub_units()
+        ]
 
-    def _current(self):
-        item = self.list.currentItem()
-        return item.data(Qt.ItemDataRole.UserRole) if item else None
+    def save_name(self, name: str, entry_id: int | None = None) -> None:
+        self.repo.save_sub_unit(name, entry_id)
 
-    def _select(self, *_) -> None:
-        unit = self._current()
-        self.rename_button.setEnabled(unit is not None)
-        self.delete_button.setEnabled(unit is not None)
-        if unit:
-            self.name.setText(unit.name)
+    def delete_name(self, entry_id: int) -> None:
+        self.repo.delete_sub_unit(entry_id)
 
-    def _run(self, action, message: str) -> None:
-        try:
-            action()
-        except ValueError as error:
-            self.error.setText(str(error))
-            dialogs.sound.play("error")
-            return
-        self._reload()
-        dialogs.toast(self.parentWidget(), message)
-
-    def add(self) -> None:
-        name = self.name.text()
-        self._run(lambda: self.repo.save_sub_unit(name), f"Đã thêm {name.strip()}")
-
-    def rename(self) -> None:
-        unit, name = self._current(), self.name.text()
-        self._run(lambda: self.repo.save_sub_unit(name, unit.id), f"Đã đổi tên thành {name}")
-
-    def delete(self) -> None:
-        unit = self._current()
-        if unit.soldier_count:
-            text = f"{unit.name} còn {unit.soldier_count} chiến sĩ. Hãy chuyển họ sang đơn vị khác."
-            dialogs.inform(self, "error", "Chưa xóa được", text)
-        elif dialogs.confirm(self, "delete", "Xóa đơn vị này?", unit.name, "Xóa"):
-            self._run(lambda: self.repo.delete_sub_unit(unit.id), f"Đã xóa {unit.name}")
+    def blocked(self, entry: NameEntry) -> str:
+        return f"{entry.name} còn {entry.count} chiến sĩ. Hãy chuyển họ sang đơn vị khác."
 
 
-class PreviewModel(QAbstractTableModel):
-    HEADERS = ("Dòng", "Họ và tên", "Cấp bậc", "Chức vụ", "Tiểu đội", "Quê quán", "Kiểm tra")
-
-    def __init__(self):
-        super().__init__()
-        self.rows: list[ImportRow] = []
-
-    def set_rows(self, rows: list[ImportRow]) -> None:
-        self.beginResetModel()
-        self.rows = rows
-        self.endResetModel()
-
-    def rowCount(self, parent=QModelIndex()) -> int:  # noqa: B008
-        return 0 if parent.isValid() else len(self.rows)
-
-    def columnCount(self, parent=QModelIndex()) -> int:  # noqa: B008
-        return 0 if parent.isValid() else len(self.HEADERS)
-
-    def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
-        if orientation == Qt.Orientation.Horizontal:
-            if role == Qt.ItemDataRole.DisplayRole:
-                return self.HEADERS[section]
-            if role == Qt.ItemDataRole.TextAlignmentRole:
-                return Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        return None
-
-    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
-        row = self.rows[index.row()]
-        last = index.column() == len(self.HEADERS) - 1
-        note = "; ".join(row.errors or row.warnings) or "Hợp lệ"
-        if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole):
-            data = row.data
-            return (
-                str(row.excel_row),
-                data.full_name,
-                data.rank,
-                data.position,
-                data.squad,
-                data.hometown,
-                note,
-            )[index.column()]
-        if role == Qt.ItemDataRole.DecorationRole and last:
-            if row.errors:
-                return icons.icon("circle-alert", theme.DANGER)
-            if row.warnings:
-                return icons.icon("triangle-alert", theme.WARNING)
-            return icons.icon("circle-check", theme.MOSS)
-        if role == Qt.ItemDataRole.ForegroundRole and row.errors:
-            return QColor(theme.DANGER)
-        if role == Qt.ItemDataRole.BackgroundRole and row.errors:
-            return QColor(theme.DANGER_SOFT)
-        return None
+def _preview_cells(row: ImportRow) -> tuple[str, ...]:
+    data = row.data
+    return data.full_name, data.rank, data.position, data.squad, data.hometown
 
 
 class ImportDialog(OverlayDialog):
@@ -329,7 +202,7 @@ class ImportDialog(OverlayDialog):
         self.unit_name = ""
         self._path: Path | None = None
         self.setWindowTitle("Nhập danh sách từ Excel")
-        _title(
+        dialog_title(
             self.body,
             "Nhập danh sách từ Excel",
             "Tải biểu mẫu, điền danh sách, chọn đơn vị nhận rồi chọn tệp để xem trước.",
@@ -347,19 +220,10 @@ class ImportDialog(OverlayDialog):
         row.addWidget(self.pick_button)
         self.body.addLayout(row)
 
-        self.model = PreviewModel()
-        self.table = QTableView()
-        self.table.setModel(self.model)
-        self.table.setShowGrid(False)
-        self.table.setSelectionMode(QTableView.SelectionMode.NoSelection)
-        self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(38)
-        self.table.setMinimumHeight(min(320, max(160, parent.window().height() - 380)))
-        for index, width in enumerate((60, 180, 100, 140, 110, 130)):
-            self.table.setColumnWidth(index, width)
-        self.table.horizontalHeader().setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
-        self.body.addWidget(self.table)
+        self.model = PreviewModel(
+            ("Họ và tên", "Cấp bậc", "Chức vụ", "Tiểu đội", "Quê quán"), _preview_cells
+        )
+        self.body.addWidget(preview_table(self.model, (180, 100, 140, 110, 130), parent))
 
         foot = QHBoxLayout()
         self.status = label("", "muted", wrap=True)
@@ -394,22 +258,12 @@ class ImportDialog(OverlayDialog):
             self._refresh()
 
     def save_template(self) -> None:
-        start = str(Path(_documents()) / "Bieu mau danh sach chien si.xlsx")
-        path, _ = QFileDialog.getSaveFileName(self, "Lưu biểu mẫu", start, EXCEL_FILTER)
-        if not path:
-            return
-        try:
-            write_template(Path(path))
-        except OSError:
-            text = "Tệp có thể đang mở trong Excel. Hãy đóng tệp hoặc chọn tên khác."
-            dialogs.inform(self, "error", "Không lưu được biểu mẫu", text)
-            return
-        dialogs.inform(self, "success", "Đã lưu biểu mẫu", path)
+        save_template(self, "Bieu mau danh sach chien si.xlsx", write_template)
 
     def pick(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Chọn tệp Excel", _documents(), EXCEL_FILTER)
+        path = pick_excel(self)
         if path:
-            self.load(Path(path))
+            self.load(path)
 
     def load(self, path: Path) -> None:
         unit_id = self.unit_box.currentData()

@@ -7,7 +7,7 @@ Trả lời người dùng và viết chữ trên giao diện bằng tiếng Vi�
 ## Quy tắc bắt buộc
 
 - **Offline:** không gọi mạng khi chạy. Phông chữ, icon, thư viện đều đóng kèm.
-- **Dữ liệu thật không vào Git:** không commit danh sách quân nhân, tên đơn vị thật, ảnh phiếu, câu hỏi nội bộ, tệp `.db`. Test và `samples/` chỉ dùng dữ liệu giả.
+- **Dữ liệu thật không vào Git:** không commit danh sách quân nhân, tên đơn vị thật, ảnh phiếu, câu hỏi nội bộ, tệp `.db`. Test và `samples/` chỉ dùng dữ liệu giả. Ngoại lệ: `assets/questions.json` được nêu Quân khu 3, Sư đoàn 395 theo nguồn đã công bố.
 - **Không mất bài, không sai điểm:** ghi dữ liệu trong transaction; sao lưu tệp dữ liệu trước khi đổi cấu trúc bảng.
 - **Không tự bịa nội dung chính trị:** câu tạo từ PDF ở trạng thái `draft`, kèm tên tệp và số trang nguồn. Chỉ câu cán bộ đã duyệt mới được đưa vào đề.
 - **Giấy phép:** không thêm PyMuPDF (AGPL), Qt Charts hay gói `PySide6` đầy đủ (chỉ dùng `PySide6-Essentials`). Biểu đồ tự vẽ bằng `QPainter`.
@@ -42,6 +42,7 @@ tests/
 - Tỷ lệ đạt = số người đạt ÷ số người đã thi. Người vắng thống kê riêng.
 - Thi lại tạo bài mới, không ghi đè. Nhập trùng phiếu thì hỏi, không tự thay.
 
+- Câu hỏi: 4 phương án, 1 đáp án đúng, 3 mức độ (Nhận biết, Thông hiểu, Vận dụng). Câu mẫu và câu nhập Excel vào ở trạng thái `draft`; mọi câu mẫu phải có nguồn.
 - Danh sách chiến sĩ: chỉ họ tên và đơn vị là bắt buộc. Tên xếp theo tên gọi trước; cấp bậc xếp theo quân hàm. Nhập Excel bỏ qua dòng lỗi, báo số dòng, không nhập trùng họ tên và quê quán trong cùng đơn vị.
 - Khi đã có bảng bài làm: không xóa hẳn chiến sĩ có lịch sử kiểm tra, chỉ ẩn khỏi danh sách.
 
@@ -76,6 +77,7 @@ Hiện đại, nghiêm túc, dễ đọc, không trang trí thừa.
 - Dùng được ở 1366×768 và ở tỷ lệ hiển thị Windows 125%, 150%.
 - Danh sách dài dùng `QAbstractTableModel`, không tạo widget cho từng dòng.
 
+- Bảng dùng `table.RowModel`, `RowDelegate`, `RowTable`, `EmptyState`; biểu mẫu, xem trước Excel và danh mục tên dùng `forms.py`.
 - Dùng lại thành phần có sẵn: `widgets.button`, `Panel`, `FeatureCard`, `PageHeader`; `dialogs.inform`, `confirm`, `toast`, `OverlayDialog`. Không dùng `QMessageBox` khi cửa sổ chính đã mở.
 - Bóng đổ vẽ qua `paint_card`, không dùng `QGraphicsDropShadowEffect` (làm mờ chữ và chậm).
 - Âm thanh gọi qua `sound.play`; hộp thoại và nút đã tự phát tiếng. Chỉ có tiếng trên Windows (`winsound`).

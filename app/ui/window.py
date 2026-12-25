@@ -12,10 +12,12 @@ from PySide6.QtWidgets import (
 
 from app import APP_NAME
 from app.data.database import Database
+from app.data.question_repository import QuestionRepository
 from app.data.roster_repository import RosterRepository
 from app.paths import ASSETS
 from app.ui import dialogs, sound
 from app.ui.pages.home import FEATURES, HomePage
+from app.ui.pages.questions import QuestionsPage
 from app.ui.pages.soldiers import SoldiersPage
 from app.ui.pages.welcome import WelcomePage
 
@@ -34,13 +36,16 @@ class MainWindow(QWidget):
 
         roster = RosterRepository(database)
         self.welcome = WelcomePage()
-        self.home = HomePage(roster)
+        questions = QuestionRepository(database)
+        self.home = HomePage(roster, questions)
         self.soldiers = SoldiersPage(roster)
+        self.questions = QuestionsPage(questions)
+        self._features = {"soldiers": self.soldiers, "questions": self.questions}
         self.stack = QStackedWidget()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.stack)
-        for page in (self.welcome, self.home, self.soldiers):
+        for page in (self.welcome, self.home, *self._features.values()):
             self.stack.addWidget(page)
 
         self.welcome.start.connect(lambda: self.show_page(self.home))
@@ -48,7 +53,8 @@ class MainWindow(QWidget):
         self.home.sound_button.toggled_sound.connect(
             lambda on: self.db.set_setting("sound", "1" if on else "0")
         )
-        self.soldiers.back.connect(lambda: self.show_page(self.home))
+        for page in self._features.values():
+            page.back.connect(lambda: self.show_page(self.home))
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, self._escape)
         self.welcome.on_show()
 
@@ -76,8 +82,8 @@ class MainWindow(QWidget):
         fade.start()
 
     def open_feature(self, key: str) -> None:
-        if key == "soldiers":
-            self.show_page(self.soldiers)
+        if key in self._features:
+            self.show_page(self._features[key])
             return
         title = next(name for k, name, *_ in FEATURES if k == key)
         dialogs.inform(

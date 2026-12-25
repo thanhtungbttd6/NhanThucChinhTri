@@ -4,15 +4,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-
 from app.core.roster import FIELD_LABELS, Soldier, SoldierInput
 from app.core.vietnamese import fold, normalize_text
+from app.importers.excel import find_columns, formula_fields, new_template, read_rows
 
-HEADERS = ("STT", *FIELD_LABELS.values())
 MAX_ROWS = 500
-_HEADER_SEARCH_ROWS = 15
 
 
 @dataclass
@@ -24,67 +20,29 @@ class ImportRow:
 
 
 def write_template(path: Path) -> None:
-    book = Workbook()
-    sheet = book.active
-    sheet.title = "Danh sách"
-    sheet["A1"] = "BIỂU MẪU NHẬP DANH SÁCH CHIẾN SĨ"
-    sheet["A2"] = (
-        "Điền từ dòng 5. Họ và tên là bắt buộc. Mỗi tệp dùng cho một đơn vị, ví dụ một trung đội."
-    )
-    for row, size, bold in ((1, 14, True), (2, 11, False)):
-        sheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=len(HEADERS))
-        sheet.cell(row, 1).font = Font(name="Times New Roman", size=size, bold=bold)
-        sheet.cell(row, 1).alignment = Alignment(horizontal="center")
-    edge = Border(*[Side(style="thin", color="B8B4A8")] * 4)
-    for column, header in enumerate(HEADERS, start=1):
-        cell = sheet.cell(4, column, header)
-        cell.font = Font(name="Times New Roman", size=12, bold=True)
-        cell.fill = PatternFill("solid", fgColor="FBEDE5")
-        cell.alignment = Alignment(horizontal="center", vertical="center")
-        for row in range(4, 55):
-            sheet.cell(row, column).border = edge
-            if row > 4:
-                sheet.cell(row, column).font = Font(name="Times New Roman", size=12)
-    for index in range(1, 51):
-        sheet.cell(4 + index, 1, index).alignment = Alignment(horizontal="center")
-    for letter, width in zip("ABCDEF", (7, 30, 16, 20, 38, 22), strict=True):
-        sheet.column_dimensions[letter].width = width
-    sheet.freeze_panes = "A5"
-    book.save(path)
+    new_template(
+        "Danh sách",
+        "BIỂU MẪU NHẬP DANH SÁCH CHIẾN SĨ",
+        "Điền từ dòng 5. Họ và tên là bắt buộc. Mỗi tệp dùng cho một đơn vị, ví dụ một trung đội.",
+        tuple(zip(FIELD_LABELS.values(), (30, 16, 20, 38, 22), strict=True)),
+        rows=50,
+    ).save(path)
 
 
-def _find_header(rows: list[tuple]) -> tuple[int, dict[str, int]]:
-    wanted = {fold(label): name for name, label in FIELD_LABELS.items()}
-    for index, row in enumerate(rows[:_HEADER_SEARCH_ROWS]):
-        columns = {}
-        for column, value in enumerate(row):
-            title = fold(normalize_text(value))
-            if title.startswith(("tieu doi", "khau doi")):
-                title = "tieu doi/khau doi"
-            name = wanted.get(title)
-            if name:
-                columns.setdefault(name, column)
-        if "full_name" in columns:
-            return index, columns
-    raise ValueError("Không tìm thấy cột Họ và tên. Hãy tải biểu mẫu và điền theo mẫu.")
+def _header_names() -> dict[str, str]:
+    names = {fold(label): name for name, label in FIELD_LABELS.items()}
+    return {**names, "tieu doi": "squad", "khau doi": "squad"}
 
 
 def read_soldiers(path: Path, existing: Iterable[Soldier] = ()) -> list[ImportRow]:
     """Đọc và kiểm tra từng dòng. `existing` là chiến sĩ đã có trong đơn vị nhận."""
-    if Path(path).suffix.lower() != ".xlsx":
-        raise ValueError("Chỉ nhận tệp Excel đuôi .xlsx. Hãy lưu lại tệp ở định dạng này.")
+    rows = read_rows(path)
     try:
-        book = load_workbook(path)
-        rows = [tuple(row) for row in book.worksheets[0].iter_rows(values_only=True)]
-        book.close()
-    except PermissionError as error:
-        raise ValueError("Không mở được tệp. Hãy đóng tệp trong Excel rồi thử lại.") from error
-    except Exception as error:
+        header, columns = find_columns(rows, _header_names(), ["full_name"])
+    except LookupError as error:
         raise ValueError(
-            "Không đọc được tệp Excel. Tệp có thể bị hỏng hoặc đặt mật khẩu."
+            "Không tìm thấy cột Họ và tên. Hãy tải biểu mẫu và điền theo mẫu."
         ) from error
-
-    header, columns = _find_header(rows)
     in_database: dict[str, set[str]] = {}
     for soldier in existing:
         in_database.setdefault(soldier.full_name.casefold(), set()).add(soldier.hometown.casefold())
@@ -97,13 +55,8 @@ def read_soldiers(path: Path, existing: Iterable[Soldier] = ()) -> list[ImportRo
             continue
         if len(result) >= MAX_ROWS:
             raise ValueError(f"Tệp có hơn {MAX_ROWS} chiến sĩ. Hãy chia thành nhiều tệp.")
-        formulas = [
-            FIELD_LABELS[name]
-            for name, value in values.items()
-            if isinstance(value, str) and value.startswith("=")
-        ]
         item = ImportRow(offset, SoldierInput.clean(**values))
-        item.errors += [f"{label} đang là công thức" for label in formulas]
+        item.errors += [f"{FIELD_LABELS[n]} đang là công thức" for n in formula_fields(values)]
         item.errors += item.data.errors().values()
 
         name, home = item.data.full_name.casefold(), item.data.hometown.casefold()

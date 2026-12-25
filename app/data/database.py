@@ -31,6 +31,40 @@ MIGRATIONS = (
     CREATE INDEX soldiers_sub_unit ON soldiers(sub_unit_id);
     INSERT INTO sub_units(name) VALUES ('Trung đội 1'), ('Trung đội 2'), ('Trung đội 3');
     """,
+    """
+    CREATE TABLE topics (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        icon TEXT NOT NULL DEFAULT 'folder'
+    );
+    CREATE TABLE questions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE RESTRICT,
+        level INTEGER NOT NULL CHECK (level IN (1, 2, 3)),
+        content TEXT NOT NULL,
+        option_a TEXT NOT NULL,
+        option_b TEXT NOT NULL,
+        option_c TEXT NOT NULL,
+        option_d TEXT NOT NULL,
+        answer TEXT NOT NULL CHECK (answer IN ('A', 'B', 'C', 'D')),
+        explanation TEXT NOT NULL,
+        source TEXT NOT NULL,
+        source_url TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('draft', 'approved')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX questions_topic ON questions(topic_id);
+    INSERT INTO topics(name, icon) VALUES
+        ('Đảng Cộng sản Việt Nam', 'flag'),
+        ('Tư tưởng Hồ Chí Minh', 'star'),
+        ('Lịch sử, truyền thống Quân đội', 'shield'),
+        ('Công tác đảng, công tác chính trị', 'messages-square'),
+        ('Pháp luật, kỷ luật Quân đội', 'scale'),
+        ('Nghị quyết, nhiệm vụ mới', 'scroll-text'),
+        ('Quân khu 3', 'map'),
+        ('Sư đoàn 395', 'award');
+    """,
 )
 BACKUPS_KEPT = 10
 

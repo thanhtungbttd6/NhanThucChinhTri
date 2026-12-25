@@ -71,6 +71,37 @@ QPushButton[kind="hero"]:hover {{ background: {ACCENT_HOVER}; }}
 QPushButton[kind="hero"]:pressed {{ background: {ACCENT_PRESSED}; }}
 QPushButton[kind="hero"]:focus {{ border-color: {MOSS}; padding: 0 27px; }}
 
+QPushButton[kind="choice"] {{
+    padding: 0; min-width: 38px; max-width: 38px; min-height: 38px; max-height: 38px;
+    border-radius: 20px; color: {TEXT_MUTED};
+}}
+QPushButton[kind="choice"]:checked {{
+    background: {MOSS}; border-color: {MOSS}; color: {SURFACE};
+}}
+QCheckBox {{ spacing: 10px; font-weight: 600; }}
+QCheckBox::indicator {{
+    width: 20px; height: 20px; border: 1px solid {BORDER_STRONG}; border-radius: 6px;
+    background: {SURFACE};
+}}
+QCheckBox::indicator:hover {{ border-color: {ACCENT}; }}
+QCheckBox::indicator:focus {{ border: 2px solid {MOSS}; width: 18px; height: 18px; }}
+QCheckBox::indicator:checked {{
+    background: {MOSS}; border-color: {MOSS}; image: url("%CHECK%");
+}}
+QFrame[role="option"] {{
+    background: {SURFACE_ALT}; border: 1px solid {BORDER}; border-radius: 12px;
+}}
+QFrame[role="answer"] {{
+    background: {MOSS_SOFT}; border: 2px solid {MOSS}; border-radius: 12px;
+}}
+QLabel[role="letter"] {{
+    background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 15px;
+    color: {TEXT_MUTED}; font-weight: 600;
+}}
+QLabel[role="letter-on"] {{
+    background: {MOSS}; border-radius: 15px; color: {SURFACE}; font-weight: 600;
+}}
+
 QLineEdit, QComboBox {{
     background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 10px;
     padding: 0 12px; min-height: 38px; selection-background-color: {ACCENT};
@@ -79,6 +110,13 @@ QLineEdit, QComboBox {{
 QLineEdit:hover, QComboBox:hover {{ border-color: {ACCENT}; }}
 QLineEdit:focus, QComboBox:focus {{ border: 2px solid {ACCENT}; padding: 0 11px; }}
 QLineEdit[invalid="true"], QComboBox[invalid="true"] {{ border: 2px solid {DANGER}; }}
+QPlainTextEdit {{
+    background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 10px;
+    padding: 5px 8px; selection-background-color: {ACCENT}; selection-color: {TEXT};
+}}
+QPlainTextEdit:hover {{ border-color: {ACCENT}; }}
+QPlainTextEdit:focus {{ border: 2px solid {ACCENT}; padding: 4px 7px; }}
+QPlainTextEdit[invalid="true"] {{ border: 2px solid {DANGER}; }}
 QComboBox::drop-down {{ border: none; width: 30px; }}
 QComboBox::down-arrow {{ image: url("%CHEVRON%"); width: 16px; height: 16px; }}
 QComboBox QLineEdit {{ border: none; padding: 0; min-height: 30px; background: transparent; }}
@@ -133,6 +171,7 @@ def apply(app: QApplication) -> None:
         ("%CHEVRON%", "chevron"),
         ("%UP%", "sort-up"),
         ("%DOWN%", "sort-down"),
+        ("%CHECK%", "check"),
     ):
         style = style.replace(token, (ASSETS / "icons" / "qss" / f"{name}.svg").as_posix())
     app.setStyleSheet(style)

@@ -2,11 +2,11 @@
 
 Ứng dụng Windows chạy offline, giúp cán bộ cấp đại đội tổ chức kiểm tra trắc nghiệm nhận thức chính trị: soạn ngân hàng câu hỏi, in đề, chấm phiếu tô từ ảnh chụp, lưu kết quả từng quân nhân và thống kê.
 
-> **Trạng thái:** đã có màn hình chào, trang chủ và danh sách chiến sĩ. Các chức năng còn lại đang được xây dựng.
+> **Trạng thái:** đã có màn hình chào, trang chủ, danh sách chiến sĩ và ngân hàng câu hỏi. Các chức năng còn lại đang được xây dựng.
 
 ## Quy trình sử dụng
 
-1. Nhập danh sách quân nhân và câu hỏi từ Excel hoặc Word.
+1. Nhập danh sách quân nhân và câu hỏi từ Excel, hoặc nạp bộ câu mẫu rồi duyệt.
 2. Tạo đợt kiểm tra: chọn số câu theo chuyên đề và mức độ. Phần mềm rút câu, đảo câu và sinh nhiều mã đề.
 3. In đề và phiếu trả lời. Phiếu của mỗi quân nhân có mã QR riêng.
 4. Quân nhân tô đen đáp án trên phiếu.
@@ -18,7 +18,7 @@
 
 | Mục | Nội dung |
 | --- | --- |
-| Ngân hàng câu hỏi | Thêm, sửa, tìm, lọc theo chuyên đề và mức độ; nhập từ Excel, Word; báo câu lỗi và câu trùng |
+| Ngân hàng câu hỏi | Chia theo chủ đề và 3 mức độ; thêm, sửa, tìm, lọc, duyệt; nhập từ Excel, báo câu lỗi và câu trùng; có sẵn 300 câu mẫu |
 | Tạo câu hỏi từ PDF | Đọc bài giảng PDF có chữ, đề xuất câu hỏi nháp để cán bộ sửa và duyệt |
 | Đợt kiểm tra | Cấu trúc đề, nhiều mã đề, in đề, phiếu trả lời và đáp án |
 | Chấm phiếu | Nhập nhiều ảnh một lần, chấm tự động, xem lại ảnh cạnh kết quả |
@@ -27,6 +27,10 @@
 | Cài đặt | Mức điểm xếp loại, tên đơn vị, mật khẩu, sao lưu và phục hồi |
 
 Câu hỏi tạo từ PDF dựa trên quy tắc (điền khuyết, mốc thời gian, định nghĩa), không dùng AI trên mạng. Câu nháp **phải được cán bộ duyệt** mới vào ngân hàng. PDF chỉ gồm ảnh quét chưa được hỗ trợ.
+
+## Bộ câu hỏi mẫu
+
+`assets/questions.json` có 300 câu, soạn từ văn bản và báo chí đã công bố, mỗi câu có giải thích và nguồn. Bấm **Câu mẫu** trong Ngân hàng câu hỏi để nạp. Câu nạp vào ở trạng thái **Chờ duyệt**: cán bộ phải đối chiếu đáp án với văn bản đang có hiệu lực rồi mới duyệt.
 
 ## Yêu cầu máy
 

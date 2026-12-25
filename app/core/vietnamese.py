@@ -1,5 +1,6 @@
 """Chuẩn hóa, tìm kiếm và sắp xếp chữ tiếng Việt."""
 
+import re
 import unicodedata
 
 _ALPHABET = {c: i for i, c in enumerate("0123456789aăâbcdđeêfghijklmnoôơpqrstuưvwxyz")}
@@ -26,6 +27,13 @@ def contains_words(text: str, query: str) -> bool:
         word in (folded if word == fold(word) else exact)
         for word in normalize_text(query).casefold().split()
     )
+
+
+def contains_phrase(text: str, query: str) -> bool:
+    """Cụm từ cần tìm nằm liền nhau trong văn bản, tính từ đầu một từ. Gõ có dấu thì khớp dấu."""
+    phrase = normalize_text(query).casefold()
+    source = fold(text) if phrase == fold(phrase) else normalize_text(text).casefold()
+    return re.search(r"(?<!\w)" + re.escape(phrase), source) is not None
 
 
 def _word_key(word: str) -> tuple:

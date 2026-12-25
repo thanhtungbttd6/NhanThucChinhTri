@@ -1,29 +1,12 @@
 """Danh sách chiến sĩ: tìm, lọc, sắp xếp, thêm, sửa, xóa, nhập Excel."""
 
-from PySide6.QtCore import (
-    QAbstractTableModel,
-    QEvent,
-    QItemSelectionModel,
-    QModelIndex,
-    QRect,
-    QRectF,
-    QSize,
-    Qt,
-    QTimer,
-    Signal,
-)
+from PySide6.QtCore import QRect, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractItemView,
     QComboBox,
     QHBoxLayout,
-    QHeaderView,
     QLineEdit,
     QStackedWidget,
-    QStyle,
-    QStyledItemDelegate,
-    QTableView,
-    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -37,7 +20,9 @@ from app.core.roster import (
     sort_soldiers,
 )
 from app.ui import dialogs, icons, theme
+from app.ui.forms import fill_filter
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog
+from app.ui.table import EmptyState, RowDelegate, RowModel, RowTable, paint_pill, paint_text
 from app.ui.widgets import SHADOW_MARGIN, PageHeader, Panel, button, label
 
 # (tiêu đề, khóa sắp xếp, độ rộng)
@@ -55,158 +40,43 @@ NAME, RANK, ACTIONS = 1, 2, 7
 STRETCH = 6
 
 
-class SoldierModel(QAbstractTableModel):
-    def __init__(self):
-        super().__init__()
-        self.rows: list[Soldier] = []
+class SoldierDelegate(RowDelegate):
+    """Vẽ dòng: chữ cái đầu của tên và nhãn cấp bậc."""
 
-    def set_rows(self, rows: list[Soldier]) -> None:
-        self.beginResetModel()
-        self.rows = rows
-        self.endResetModel()
+    actions = (("edit", "pencil", "Sửa"), ("delete", "trash-2", "Xóa"))
 
-    def rowCount(self, parent=QModelIndex()) -> int:  # noqa: B008
-        return 0 if parent.isValid() else len(self.rows)
-
-    def columnCount(self, parent=QModelIndex()) -> int:  # noqa: B008
-        return 0 if parent.isValid() else len(COLUMNS)
-
-    def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
-        if orientation == Qt.Orientation.Horizontal:
-            if role == Qt.ItemDataRole.DisplayRole:
-                return COLUMNS[section][0]
-            if role == Qt.ItemDataRole.TextAlignmentRole:
-                side = Qt.AlignmentFlag.AlignLeft
-                if section in (0, ACTIONS):
-                    side = Qt.AlignmentFlag.AlignHCenter
-                return side | Qt.AlignmentFlag.AlignVCenter
-        return None
-
-    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
-        soldier = self.rows[index.row()]
-        if role == Qt.ItemDataRole.DisplayRole:
-            return (
-                str(index.row() + 1),
-                soldier.full_name,
-                soldier.rank,
-                soldier.position,
-                soldier.sub_unit_name,
-                soldier.squad,
-                soldier.hometown,
-                "",
-            )[index.column()]
-        return None
-
-
-class SoldierDelegate(QStyledItemDelegate):
-    """Vẽ dòng: chữ cái đầu của tên, nhãn cấp bậc, nút sửa và xóa."""
-
-    edit = Signal(int)
-    delete = Signal(int)
-
-    def __init__(self, view: QTableView):
-        super().__init__(view)
-        self._view = view
-        self.flash_id: int | None = None
-
-    def sizeHint(self, option, index) -> QSize:
-        return QSize(80, 50)
-
-    @staticmethod
-    def _action_rects(cell: QRect) -> tuple[QRect, QRect]:
-        top = cell.center().y() - 16
-        left = cell.center().x() - 35
-        return QRect(left, top, 32, 32), QRect(left + 38, top, 32, 32)
-
-    def paint(self, painter: QPainter, option, index) -> None:
-        soldier: Soldier = index.model().rows[index.row()]
-        rect = option.rect
-        cursor = self._view.viewport().mapFromGlobal(self._view.cursor().pos())
-        inside = self._view.viewport().underMouse()
-        hovered = inside and self._view.indexAt(cursor).row() == index.row()
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if self.flash_id == soldier.id:
-            painter.fillRect(rect, QColor(theme.MOSS_SOFT))
-        elif option.state & QStyle.StateFlag.State_Selected:
-            painter.fillRect(rect, QColor(theme.ACCENT_SOFT))
-        elif hovered:
-            painter.fillRect(rect, QColor(theme.SURFACE_ALT))
-        painter.setPen(QColor(theme.BORDER))
-        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
-
-        text = index.data() or ""
-        area = rect.adjusted(12, 0, -8, 0)
-        align = Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
-        font = QFont(option.font)
-        painter.setPen(QColor(theme.TEXT))
-        if index.column() == ACTIONS:
-            pencil, trash = self._action_rects(rect)
-            for box, name, color, soft in (
-                (pencil, "pencil", theme.TEXT_MUTED, theme.ACCENT_SOFT),
-                (trash, "trash-2", theme.DANGER, theme.DANGER_SOFT),
-            ):
-                if inside and box.contains(cursor):
-                    painter.setPen(Qt.PenStyle.NoPen)
-                    painter.setBrush(QColor(soft))
-                    painter.drawRoundedRect(box, 9, 9)
-                icons.paint_icon(painter, name, QRectF(box.adjusted(7, 7, -7, -7)), color)
-            painter.restore()
-            return
-        if index.column() == 0:
-            painter.setPen(QColor(theme.TEXT_MUTED))
-            area, align = rect, Qt.AlignmentFlag.AlignCenter
-        elif index.column() == NAME:
+    def paint_cell(self, painter: QPainter, option, index, soldier: Soldier) -> None:
+        text, rect = index.data() or "", option.rect
+        if index.column() == NAME:
             circle = QRect(rect.left() + 12, rect.center().y() - 16, 32, 32)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(theme.MOSS_SOFT))
             painter.drawEllipse(circle)
+            font = QFont(option.font)
             font.setWeight(QFont.Weight.DemiBold)
             painter.setFont(font)
             painter.setPen(QColor(theme.MOSS))
             initial = soldier.full_name.split()[-1][0].upper()
             painter.drawText(circle, Qt.AlignmentFlag.AlignCenter, initial)
             painter.setPen(QColor(theme.TEXT))
-            area = area.adjusted(44, 0, 0, 0)
+            paint_text(painter, rect.adjusted(56, 0, -8, 0), text)
         elif index.column() == RANK and text:
-            metrics = option.fontMetrics
-            width = min(metrics.horizontalAdvance(text) + 22, area.width())
-            pill = QRect(area.left(), rect.center().y() - 13, width, 26)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(theme.ACCENT_SOFT))
-            painter.drawRoundedRect(pill, 13, 13)
-            painter.setPen(QColor(theme.ACCENT_DARK))
-            area, align = pill.adjusted(8, 0, -8, 0), Qt.AlignmentFlag.AlignCenter
-        painter.setFont(font)
-        metrics = painter.fontMetrics()
-        shown = metrics.elidedText(text, Qt.TextElideMode.ElideRight, area.width())
-        painter.drawText(area, align, shown)
-        painter.restore()
+            paint_pill(painter, rect.adjusted(12, 0, -8, 0), text)
+        else:
+            super().paint_cell(painter, option, index, soldier)
 
-    def editorEvent(self, event, model, option, index) -> bool:
-        if (
-            index.column() == ACTIONS
-            and event.type() == QEvent.Type.MouseButtonRelease
-            and event.button() == Qt.MouseButton.LeftButton
-        ):
-            pencil, trash = self._action_rects(option.rect)
-            position = event.position().toPoint()
-            for box, signal in ((pencil, self.edit), (trash, self.delete)):
-                if box.contains(position):
-                    signal.emit(index.row())
-                    return True
-        return False
 
-    def helpEvent(self, event, view, option, index) -> bool:
-        text = index.data() or ""
-        if index.column() == ACTIONS:
-            pencil, trash = self._action_rects(option.rect)
-            text = "Sửa" if pencil.contains(event.pos()) else ""
-            text = "Xóa" if trash.contains(event.pos()) else text
-        elif view.fontMetrics().horizontalAdvance(text) < option.rect.width() - 24:
-            text = ""
-        QToolTip.showText(event.globalPos(), text, view)
-        return True
+def _cells(row: int, soldier: Soldier) -> tuple[str, ...]:
+    return (
+        str(row + 1),
+        soldier.full_name,
+        soldier.rank,
+        soldier.position,
+        soldier.sub_unit_name,
+        soldier.squad,
+        soldier.hometown,
+        "",
+    )
 
 
 class SoldiersPage(QWidget):
@@ -258,46 +128,16 @@ class SoldiersPage(QWidget):
         filters.addWidget(self.clear_button)
         panel.body.addLayout(filters)
 
-        self.model = SoldierModel()
-        self.table = QTableView()
-        self.table.setModel(self.model)
-        self.delegate = SoldierDelegate(self.table)
-        self.delegate.edit.connect(self.edit)
-        self.delegate.delete.connect(lambda row: self.delete([self.model.rows[row]]))
-        self.table.setItemDelegate(self.delegate)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self.table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        self.table.setShowGrid(False)
-        self.table.setMouseTracking(True)
-        self.table.viewport().installEventFilter(self)
-        self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(50)
-        self.table.doubleClicked.connect(
-            lambda index: index.column() != ACTIONS and self.edit(index.row())
-        )
+        self.model = RowModel(COLUMNS, _cells)
+        self.table = RowTable(self.model, SoldierDelegate(), STRETCH)
+        self.delegate = self.table.delegate
+        self.delegate.triggered.connect(self._act)
+        self.table.opened.connect(self.edit)
+        self.table.sorted.connect(self._sort_by)
         self.table.selectionModel().selectionChanged.connect(self._selection_changed)
-        header = self.table.horizontalHeader()
-        header.setMinimumSectionSize(56)
-        header.setHighlightSections(False)
-        for index, (_, _, width) in enumerate(COLUMNS):
-            self.table.setColumnWidth(index, width)
-        header.setSectionResizeMode(STRETCH, QHeaderView.ResizeMode.Stretch)
-        header.setSectionsClickable(True)
-        header.setSortIndicatorShown(True)
-        header.setSortIndicator(NAME, Qt.SortOrder.AscendingOrder)
-        header.sectionClicked.connect(self._sort_by)
+        self.table.show_sort(NAME, False)
 
-        self.empty = QWidget()
-        empty = QVBoxLayout(self.empty)
-        empty.addStretch()
-        art = icons.Illustration("soldiers", QSize(180, 144))
-        empty.addWidget(art, alignment=Qt.AlignmentFlag.AlignCenter)
-        self.empty_title = label("", "heading")
-        self.empty_text = label("", "muted")
-        for item in (self.empty_title, self.empty_text):
-            empty.addWidget(item, alignment=Qt.AlignmentFlag.AlignCenter)
-        empty.addStretch()
+        self.empty = EmptyState("soldiers")
         self.content = QStackedWidget()
         self.content.addWidget(self.table)
         self.content.addWidget(self.empty)
@@ -341,27 +181,16 @@ class SoldiersPage(QWidget):
 
     def reload(self, focus_id: int | None = None) -> None:
         self._all = self.repo.soldiers()
-        self._fill(self.unit_box, "Mọi đơn vị", [(u.name, u.id) for u in self.repo.sub_units()])
+        fill_filter(self.unit_box, "Mọi đơn vị", [(u.name, u.id) for u in self.repo.sub_units()])
         for box, title, values in (
             (self.squad_box, "Mọi tiểu đội", distinct(s.squad for s in self._all)),
             (self.rank_box, "Mọi cấp bậc", distinct((s.rank for s in self._all), rank_key)),
             (self.position_box, "Mọi chức vụ", distinct(s.position for s in self._all)),
         ):
-            self._fill(box, title, [(value, value) for value in values])
+            fill_filter(box, title, [(value, value) for value in values])
         self._apply()
         if focus_id is not None:
-            self._reveal(focus_id)
-
-    @staticmethod
-    def _fill(box: QComboBox, title: str, items: list[tuple]) -> None:
-        current = box.currentData()
-        box.blockSignals(True)
-        box.clear()
-        box.addItem(title, None)
-        for text, value in items:
-            box.addItem(text, value)
-        box.setCurrentIndex(max(0, box.findData(current)) if current is not None else 0)
-        box.blockSignals(False)
+            self.table.reveal(focus_id)
 
     def criteria(self) -> SoldierFilter:
         return SoldierFilter(
@@ -386,25 +215,29 @@ class SoldiersPage(QWidget):
         )
         self.clear_button.setEnabled(criteria.active)
         if total:
-            self.empty_title.setText("Không tìm thấy chiến sĩ phù hợp")
-            self.empty_text.setText("Thử từ khóa khác hoặc bỏ bớt điều kiện lọc.")
+            self.empty.set_text(
+                "Không tìm thấy chiến sĩ phù hợp",
+                "Thử từ khóa khác hoặc bỏ bớt điều kiện lọc.",
+            )
         else:
-            self.empty_title.setText("Chưa có chiến sĩ nào")
-            self.empty_text.setText("Bấm Nhập Excel để đưa cả danh sách vào, hoặc thêm từng người.")
+            self.empty.set_text(
+                "Chưa có chiến sĩ nào",
+                "Bấm Nhập Excel để đưa cả danh sách vào, hoặc thêm từng người.",
+            )
         self.content.setCurrentWidget(self.table if rows else self.empty)
         self._selection_changed()
 
     def _sort_by(self, column: int) -> None:
         field = COLUMNS[column][1]
-        header = self.table.horizontalHeader()
         if field:
             current, descending = self._sort
             self._sort = (field, not descending if field == current else False)
             self._apply()
+        self.table.show_sort(*self._sort_position())
+
+    def _sort_position(self) -> tuple[int, bool]:
         field, descending = self._sort
-        index = next(i for i, c in enumerate(COLUMNS) if c[1] == field)
-        order = Qt.SortOrder.DescendingOrder if descending else Qt.SortOrder.AscendingOrder
-        header.setSortIndicator(index, order)
+        return next(i for i, c in enumerate(COLUMNS) if c[1] == field), descending
 
     def clear_filters(self) -> None:
         self._updating = True  # chỉ lọc lại một lần, sau khi đã bỏ hết điều kiện
@@ -414,39 +247,21 @@ class SoldiersPage(QWidget):
         self._updating = False
         self._apply()
 
-    def _reveal(self, soldier_id: int) -> None:
-        """Cuộn tới dòng vừa lưu và làm sáng trong giây lát."""
-        row = next((i for i, s in enumerate(self.model.rows) if s.id == soldier_id), None)
-        if row is None:
-            return
-        index = self.model.index(row, NAME)
-        self.table.scrollTo(index, QAbstractItemView.ScrollHint.PositionAtCenter)
-        self.table.selectionModel().setCurrentIndex(
-            index, QItemSelectionModel.SelectionFlag.NoUpdate
-        )
-        self.delegate.flash_id = soldier_id
-        self.table.viewport().update()
-        QTimer.singleShot(1800, self, self._end_flash)
-
-    def _end_flash(self) -> None:
-        self.delegate.flash_id = None
-        self.table.viewport().update()
-
     def _selected(self) -> list[Soldier]:
-        rows = self.table.selectionModel().selectedRows()
-        return [self.model.rows[index.row()] for index in rows]
+        return self.table.selected()
 
     def _selection_changed(self) -> None:
         count = len(self.table.selectionModel().selectedRows())
         self.delete_button.setVisible(count > 1)
         self.delete_button.setText(f"Xóa {count} người đã chọn")
 
-    def eventFilter(self, watched, event) -> bool:
-        if event.type() in (QEvent.Type.MouseMove, QEvent.Type.Leave):
-            watched.update()
-        return False
-
     # --- Thao tác ---
+
+    def _act(self, name: str, row: int) -> None:
+        if name == "edit":
+            self.edit(row)
+        else:
+            self.delete([self.model.rows[row]])
 
     def add(self) -> None:
         self._open_editor(None)

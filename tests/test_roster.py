@@ -114,7 +114,8 @@ def test_data_survives_reopen_and_is_backed_up_before_migration(tmp_path, monkey
     db = Database(path)
     assert db.get_setting("sound") == "0"
     db.close()
-    assert list((tmp_path / "backups").glob("*truoc-nang-cap-v1*"))
     monkeypatch.undo()
+    version = len(database.MIGRATIONS)
+    assert list((tmp_path / "backups").glob(f"*truoc-nang-cap-v{version}-*"))
     with pytest.raises(RuntimeError, match="mới hơn"):
         Database(path)

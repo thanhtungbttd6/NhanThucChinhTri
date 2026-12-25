@@ -20,9 +20,17 @@ from PySide6.QtGui import QPainter  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from app.core.questions import APPROVED  # noqa: E402
 from app.core.roster import SoldierInput  # noqa: E402
 from app.data.database import Database  # noqa: E402
+from app.importers.question_excel import QuestionRow, sample_questions  # noqa: E402
 from app.ui import dialogs, sound, theme  # noqa: E402
+from app.ui.pages.question_dialogs import (  # noqa: E402
+    QuestionDialog,
+    QuestionImportDialog,
+    QuestionViewDialog,
+    TopicsDialog,
+)
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog  # noqa: E402
 from app.ui.window import MainWindow  # noqa: E402
 
@@ -100,6 +108,37 @@ for index, (kind, title, text, accept, cancel) in enumerate(
     dialog_shot(
         f"11-hop-thoai-{index}", dialogs.MessageDialog(window, kind, title, text, accept, cancel)
     )
+
+page = window.questions
+window.show_page(page)
+shot("20-ngan-hang-trong")
+page.repo.add_missing(sample_questions())
+page.reload()
+page.repo.set_status([q.id for q in page.model.rows[:4]], APPROVED)
+page.reload()
+shot("21-ngan-hang")
+page.select_topic(page.repo.topics()[7].id)
+page.table.selectRow(2)
+shot("22-loc-chu-de")
+page.clear_filters()
+page.search.setText("dan van")
+page.table.selectAll()
+shot("23-tim-kiem")
+page.clear_filters()
+dialog_shot("24-xem", QuestionViewDialog(page, page.repo, page.model.rows, 180))
+dialog_shot("25-sua", QuestionDialog(page, page.repo, page._all, page.model.rows[0]))
+invalid = QuestionDialog(page, page.repo, page._all, None)
+invalid.save()
+dialog_shot("26-them-loi", invalid)
+dialog_shot("27-chu-de", TopicsDialog(page, page.repo))
+importer = QuestionImportDialog(page, page.repo)
+questions = [QuestionRow(5 + i, item, [], []) for i, item in enumerate(sample_questions()[::40])]
+questions[2].errors.append("Thiếu đáp án đúng")
+questions[4].warnings.append("Thiếu nguồn")
+importer._path = Path("Cau hoi.xlsx")
+importer.model.set_rows(questions)
+importer._refresh()
+dialog_shot("28-nhap-excel", importer)
 window.show_page(window.home)
 window.home.cards["soldiers"].setFocus(Qt.FocusReason.TabFocusReason)
 shot("12-trang-chu")

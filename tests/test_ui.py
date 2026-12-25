@@ -9,9 +9,11 @@ from PySide6.QtWidgets import QApplication
 
 from app.core.roster import SoldierInput
 from app.data.database import Database
+from app.importers.question_excel import sample_questions
 from app.importers.soldier_excel import write_template
 from app.ui import dialogs, sound, theme
 from app.ui.pages import soldiers as soldiers_module
+from app.ui.pages.question_dialogs import QuestionDialog, QuestionViewDialog
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog
 from app.ui.pages.soldiers import ACTIONS
 from app.ui.window import MainWindow
@@ -56,6 +58,8 @@ def test_navigation(window):
     assert window.stack.currentWidget() is window.soldiers
     window._escape()
     assert window.stack.currentWidget() is window.home
+    window.open_feature("questions")
+    assert window.stack.currentWidget() is window.questions
 
 
 @pytest.mark.parametrize(("width", "columns"), [(1366, 4), (1093, 3), (1000, 3)])
@@ -88,7 +92,7 @@ def test_edit_and_delete_icons_act_on_clicked_row(page, monkeypatch):
     monkeypatch.setattr(page, "_open_editor", lambda soldier: calls.append(soldier.full_name))
     monkeypatch.setattr(soldiers_module.dialogs, "confirm", lambda *a, **k: True)
     cell = page.table.visualRect(page.model.index(1, ACTIONS))
-    pencil, trash = page.delegate._action_rects(cell)
+    pencil, trash = (box for box, *_ in page.delegate._action_boxes(cell))
     left = Qt.MouseButton.LeftButton
     QTest.mouseClick(page.table.viewport(), left, pos=pencil.center())
     assert calls == ["Lê Văn Bình"]
@@ -161,6 +165,71 @@ def test_message_dialog_delete_defaults_to_cancel(window):
     dialog.show()
     QTest.keyClick(dialog, Qt.Key.Key_Return)
     assert dialog.result() == 0 and not dialog.isVisible()
+
+
+@pytest.fixture
+def bank(window):
+    page = window.questions
+    page.repo.add_missing(sample_questions()[:60])
+    window.show_page(page)
+    return page
+
+
+def test_question_overview_filters_and_clears(bank):
+    assert bank.overview.summary.total == 60
+    QTest.mouseClick(bank.overview.tiles[1], Qt.MouseButton.LeftButton)
+    assert {q.topic for q in bank.model.rows} == {bank.repo.topics()[1].name}
+    bank.level_box.setCurrentIndex(1)
+    assert {q.level for q in bank.model.rows} == {1}
+    bank.clear_filters()
+    assert len(bank.model.rows) == 60 and bank.overview.summary.isChecked()
+
+
+def test_view_and_approve_in_sequence(bank):
+    dialog = QuestionViewDialog(bank, bank.repo, bank.model.rows, 0)
+    first, second = bank.model.rows[:2]
+    dialog.toggle.click()
+    assert dialog.current.id == second.id
+    dialog._go(-1)
+    assert dialog.current.approved and dialog.toggle.text() == "Bỏ duyệt"
+    approved = [q.id for q in bank.repo.questions() if q.approved]
+    assert approved == [first.id]
+
+
+def test_bulk_approve_needs_confirmation(bank, monkeypatch):
+    answers = iter((False, True))
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: next(answers))
+    bank.select_topic(bank.repo.topics()[1].id)
+    shown_ids = {q.id for q in bank.model.rows}
+    bank.approve()
+    assert not any(q.approved for q in bank.repo.questions())
+    bank.approve()
+    assert {q.id for q in bank.repo.questions() if q.approved} == shown_ids
+
+
+def test_question_editor(bank, monkeypatch):
+    question = bank.model.rows[0]
+    dialog = QuestionDialog(bank, bank.repo, bank._all, question)
+    dialog.save()
+    assert next(q for q in bank.repo.questions() if q.id == question.id) == question
+
+    dialog = QuestionDialog(bank, bank.repo, bank._all, None)
+    dialog.save()
+    assert dialog.saved_id is None and dialog.error.text()
+    dialog.topic.setCurrentIndex(0)
+    dialog.content.setPlainText(question.content.upper())
+    for index, edit in enumerate(dialog.options):
+        edit.setText(f"Phương án số {index}")
+    dialog.save()
+    assert dialog.error.text() == "Chưa chọn đáp án đúng."
+    dialog.choices.button(2).click()
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: False)
+    dialog.save()
+    assert dialog.saved_id is None  # trùng nội dung, người dùng chọn xem lại
+    dialog.content.setPlainText("Câu hỏi thử?")
+    dialog.save()
+    saved = next(q for q in bank.repo.questions() if q.id == dialog.saved_id)
+    assert (saved.content, saved.answer, saved.approved) == ("Câu hỏi thử?", "C", True)
 
 
 def test_sound_choice_is_saved(window):
