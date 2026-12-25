@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -292,12 +292,10 @@ def test_create_view_and_export_exam(window, editor, monkeypatch, tmp_path):
     dialog = ExportDialog(window.exams, exam, repo.variants(exam.id), repo.papers(exam.id))
     for check in dialog.checks:
         check.setChecked(True)
-    dialog.export(tmp_path)
-    for _ in range(200):
-        if dialog.result():
-            break
-        QTest.qWait(100)
-    assert dialog.result() == 1
+    # Chạy vòng lặp như ứng dụng thật: QTest.qWait giữ khóa Python nên luồng nền không chạy được.
+    QTimer.singleShot(0, dialog, lambda: dialog.export(tmp_path))
+    QTimer.singleShot(60000, dialog, lambda: dialog.done(2))
+    assert dialog.exec() == 1
     assert dialog.folder.parent == tmp_path and "/" not in dialog.folder.name
     files = sorted(path.name for path in dialog.folder.iterdir())
     assert files == ["Dap an.pdf", "De theo ma.pdf", "De va phieu tung nguoi.pdf"] + [
