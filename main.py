@@ -8,10 +8,9 @@ from logging.handlers import RotatingFileHandler
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from app import APP_ID, APP_NAME, __version__
-from app.data.database import Database
 from app.paths import data_dir
 from app.ui import dialogs, sound, theme
-from app.ui.window import MainWindow
+from app.ui.session import Session
 
 
 def set_windows_app_id() -> None:
@@ -40,13 +39,11 @@ def main() -> int:
     theme.apply(app)
 
     try:
-        database = Database(folder / "data.db")
+        session = Session(folder)
     except (sqlite3.Error, RuntimeError, OSError) as error:
         logging.exception("Không mở được dữ liệu")
         QMessageBox.critical(None, APP_NAME, f"Không mở được dữ liệu.\n{error}")
         return 1
-
-    window = MainWindow(database)
 
     reporting = False
 
@@ -57,17 +54,19 @@ def main() -> int:
         if reporting:
             return
         reporting = True
-        text = "Dữ liệu đã lưu vẫn còn nguyên. Chi tiết lỗi được ghi trong:"
+        text = f"Dữ liệu đã lưu vẫn còn nguyên. Chi tiết lỗi được ghi trong:\n{folder / 'app.log'}"
         try:
-            dialogs.inform(window, "error", "Có lỗi xảy ra", f"{text}\n{folder / 'app.log'}")
+            dialogs.inform(
+                session.window, "error", "Có lỗi xảy ra", f"{text}\n{folder / 'app.log'}"
+            )
         finally:
             reporting = False
 
     sys.excepthook = report
-    window.showMaximized()
+    session.window.showMaximized()
     sound.play("welcome")
     code = app.exec()
-    database.close()
+    session.close()
     return code
 
 

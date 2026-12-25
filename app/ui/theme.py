@@ -61,6 +61,11 @@ QLabel[role="chip-error"] {{
 QLabel[role="short"] {{ font-size: 17px; font-weight: 600; color: {DANGER}; }}
 QLabel[role="page"] {{ background: {SURFACE}; border: 1px solid {BORDER_STRONG}; }}
 QFrame[role="divider"] {{ background: {BORDER}; }}
+QLabel[role="passage"] {{
+    background: {ACCENT_SOFT}; border-left: 3px solid {ACCENT}; padding: 6px 10px;
+}}
+QLabel[role="option-text"] {{ padding: 6px 13px; }}
+QFrame[role="banner"] {{ background: {ACCENT_SOFT}; border-bottom: 1px solid {ACCENT}; }}
 QFrame[role="problem"] {{
     background: {WARNING_SOFT}; border: 1px solid {WARNING}; border-radius: 12px;
 }}

@@ -1,10 +1,10 @@
-"""Tạo câu hỏi từ PDF: đọc bài giảng, xem và sửa câu nháp, lưu vào ngân hàng."""
+"""Tạo câu hỏi từ tệp PDF, Word: đọc bài giảng, xem và sửa câu nháp, lưu vào ngân hàng."""
 
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, Qt, QThread, Signal
+from PySide6.QtCore import QEvent, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
@@ -20,10 +20,10 @@ from PySide6.QtWidgets import (
 
 from app.core.drafting import EXISTING, KINDS, Draft
 from app.core.questions import LETTERS, LEVELS, Question, QuestionInput, content_key
-from app.importers.lecture_pdf import Lecture, page_picture, read_lecture
+from app.importers.lecture_file import SUFFIXES, Lecture, page_picture, read_lecture
 from app.ui import dialogs, icons, theme
 from app.ui.dialogs import OverlayDialog
-from app.ui.forms import dialog_title, documents, fill_filter
+from app.ui.forms import dialog_title, fill_filter, open_folder
 from app.ui.pages.question_dialogs import QuestionDialog
 from app.ui.table import (
     EmptyState,
@@ -41,7 +41,7 @@ COLUMNS = (
     ("Chọn", None, 70),
     ("Câu hỏi", None, 300),
     ("Loại", None, 112),
-    ("Trang", None, 72),
+    ("Vị trí", None, 96),
 )
 CHECK, CONTENT, KIND = 1, 2, 3
 KIND_ORDER = list(KINDS)
@@ -109,6 +109,45 @@ class PageDialog(OverlayDialog):
         area.setWidget(view)
         area.setFixedHeight(parent.window().height() - 250)
         self.body.addWidget(area)
+        foot = QHBoxLayout()
+        foot.addStretch()
+        close = button("Đóng", kind="primary", on_click=self.accept)
+        close.setDefault(True)
+        foot.addWidget(close)
+        self.body.addLayout(foot)
+
+
+class PassageDialog(OverlayDialog):
+    """Các đoạn quanh chỗ lấy câu trong tệp Word, đoạn nguồn được tô nền."""
+
+    AROUND = 6
+
+    def __init__(self, parent, lecture: Lecture, draft: Draft):
+        super().__init__(parent, 760)
+        self.setWindowTitle("Chỗ lấy câu")
+        dialog_title(self.body, draft.place.capitalize(), lecture.path.name)
+        wanted = content_key(draft.source_text or draft.item.content)
+        near = [n for n, line in enumerate(lecture.lines) if line.page == draft.page]
+        found = [n for n in near if wanted in content_key(lecture.lines[n].text)] or near[:1]
+        start = max(0, found[0] - self.AROUND)
+        content = QWidget()
+        column = QVBoxLayout(content)
+        column.setContentsMargins(0, 0, 10, 0)
+        column.setSpacing(4)
+        marked = None
+        for number, line in enumerate(lecture.lines[start : found[0] + self.AROUND + 1], start):
+            text = label(line.text, "passage" if number in found else "option-text", wrap=True)
+            text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            column.addWidget(text)
+            marked = text if number in found else marked
+        column.addStretch()
+        self.area = QScrollArea()
+        self.area.setWidgetResizable(True)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.area.setWidget(content)
+        self.area.setFixedHeight(min(440, parent.window().height() - 250))
+        self.body.addWidget(self.area)
+        QTimer.singleShot(0, self, lambda: self.area.ensureWidgetVisible(marked, 0, 120))
         foot = QHBoxLayout()
         foot.addStretch()
         close = button("Đóng", kind="primary", on_click=self.accept)
@@ -208,7 +247,7 @@ class DraftView(QWidget):
 
     def show_draft(self, draft: Draft) -> None:
         item = draft.item
-        self.meta.setText(f"{KINDS[draft.kind]}, {LEVELS[item.level].lower()}, trang {draft.page}")
+        self.meta.setText(f"{KINDS[draft.kind]}, {LEVELS[item.level].lower()}, {draft.place}")
         self.content.setText(item.content)
         for letter, value, widgets in zip(LETTERS, item.options, self.options, strict=True):
             correct = letter == item.answer
@@ -246,9 +285,9 @@ class PdfPage(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(4, 0, 4, 0)
         outer.setSpacing(0)
-        self.pick_button = button("Chọn tệp PDF", "file-up", "primary", self.pick)
+        self.pick_button = button("Chọn tệp", "file-up", "primary", self.pick)
         header = PageHeader(
-            "Tạo câu hỏi từ PDF",
+            "Câu hỏi từ tài liệu",
             "Gợi ý câu nháp từ bài giảng, cán bộ xem lại và duyệt",
             button("Ngân hàng câu hỏi", "library-big", on_click=self.open_questions.emit),
             self.pick_button,
@@ -310,7 +349,7 @@ class PdfPage(QWidget):
         middle.setSpacing(0)
         self.model = RowModel(
             COLUMNS,
-            lambda row, d: (str(row + 1), "", d.item.content, KINDS[d.kind], str(d.page)),
+            lambda row, d: (str(row + 1), "", d.item.content, KINDS[d.kind], d.place.capitalize()),
         )
         self.delegate = DraftDelegate()
         self.table = RowTable(self.model, self.delegate, CONTENT)
@@ -332,7 +371,7 @@ class PdfPage(QWidget):
         middle.addWidget(divider)
         self.view = DraftView(
             button("Sửa", "pencil", on_click=self.edit),
-            button("Xem trang nguồn", "eye", on_click=self.show_source),
+            button("Xem chỗ nguồn", "eye", on_click=self.show_source),
         )
         middle.addWidget(self.view, 9)
         column.addLayout(middle, 1)
@@ -368,8 +407,8 @@ class PdfPage(QWidget):
 
     def _show_empty(self) -> None:
         self.empty.set_text(
-            "Chọn hoặc kéo thả bài giảng PDF vào đây",
-            "Dùng tệp xuất từ Word, bôi đen được chữ. Tệp chỉ gồm ảnh quét thì chưa đọc được.",
+            "Chọn hoặc kéo thả tệp PDF, Word vào đây",
+            "Nhận .pdf, .docx và .doc có chữ bôi đen được. Tệp chỉ gồm ảnh quét thì chưa đọc được.",
         )
         self.pages.setCurrentWidget(self.empty)
 
@@ -384,24 +423,29 @@ class PdfPage(QWidget):
     @staticmethod
     def _dropped(event) -> Path | None:
         paths = [Path(url.toLocalFile()) for url in event.mimeData().urls()]
-        return next((path for path in paths if path.suffix.lower() == ".pdf"), None)
+        return next((path for path in paths if path.suffix.lower() in SUFFIXES), None)
 
     def pick(self) -> None:
+        pattern = " ".join(f"*{suffix}" for suffix in SUFFIXES)
         path, _ = QFileDialog.getOpenFileName(
-            self, "Chọn bài giảng PDF", documents(), "Tệp PDF (*.pdf)"
+            self, "Chọn bài giảng", open_folder(), f"Tệp PDF, Word ({pattern})"
         )
         if path:
             self.start(Path(path))
 
+    def may_discard(self) -> bool:
+        """Hỏi trước khi bỏ các câu đã chọn mà chưa lưu."""
+        count = len(self.delegate.checked)
+        if not count:
+            return True
+        text = f"Còn {count} câu đã chọn nhưng chưa lưu vào ngân hàng."
+        return dialogs.confirm(self, "warning", "Bỏ các câu này?", text, "Bỏ", "Quay lại")
+
     def start(self, path: Path) -> None:
         if self._job:
             return
-        if self._drafts and self.delegate.checked:
-            text = f"Còn {len(self.delegate.checked)} câu đã chọn nhưng chưa lưu. Bỏ các câu này?"
-            if not dialogs.confirm(
-                self, "warning", "Mở tệp khác?", text, "Mở tệp khác", "Quay lại"
-            ):
-                return
+        if not self.may_discard():
+            return
         self.reading.setText(f"Đang đọc {path.name}")
         self.progress.setRange(0, 0)
         self.stop_button.setEnabled(True)
@@ -445,6 +489,8 @@ class PdfPage(QWidget):
                 "Đọc được chữ nhưng không thấy câu trắc nghiệm, mốc thời gian, số liệu hoặc "
                 "khái niệm phù hợp để gợi ý."
             )
+            if outcome.path.suffix.lower() == ".doc":
+                text += " Nếu câu hỏi đánh số tự động, hãy lưu lại thành .docx rồi chọn tệp mới."
             dialogs.inform(self, "warning", "Chưa tạo được câu hỏi", text)
         elif outcome:
             dialogs.inform(self, "error", "Không đọc được tài liệu", outcome)
@@ -462,7 +508,7 @@ class PdfPage(QWidget):
         self._drafts = fresh
         # Câu soạn sẵn có đáp án thì chọn trước, câu gợi ý để cán bộ tự chọn.
         self.delegate.checked = {d.id for d in fresh if d.kind == EXISTING and not d.problems}
-        notes = [f"{lecture.page_count} trang, {len(lecture.drafts)} câu nháp."]
+        notes = [f"{lecture.count} {lecture.unit}, {len(lecture.drafts)} câu nháp."]
         if len(fresh) < len(lecture.drafts):
             notes.append(f"Bỏ qua {len(lecture.drafts) - len(fresh)} câu đã có trong ngân hàng.")
         if lecture.empty_pages:
@@ -553,6 +599,9 @@ class PdfPage(QWidget):
 
     def show_source(self) -> None:
         if not self.current:
+            return
+        if self.lecture.lines:
+            PassageDialog(self, self.lecture, self.current).exec()
             return
         try:
             dialog = PageDialog(self, self.lecture.path, self.current.page)

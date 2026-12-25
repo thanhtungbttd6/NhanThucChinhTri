@@ -7,7 +7,7 @@ opencv-python-headless==5.1.0.95  # Đọc phiếu tô từ ảnh chụp, đọc
 numpy==2.5.5                      # Xử lý ảnh
 segno==1.6.6                      # Tạo mã QR trên phiếu trả lời
 openpyxl==3.1.5                   # Nhập và xuất Excel
-python-docx==1.2.0                # Nhập câu hỏi từ Word, xuất đề Word
+python-docx==1.2.0                # Tạo bài giảng Word mẫu
 pypdfium2==5.16.0                 # Đọc chữ trong bài giảng PDF
 platformdirs==4.16.0              # Tìm thư mục dữ liệu trên Windows
 

@@ -2,8 +2,6 @@ import sys
 
 import numpy as np
 import pytest
-from fake_lecture import write_lecture
-from fake_photos import DPI, answered_photo, photograph, printed, save, shade
 from PySide6.QtCore import QEvent, QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtGui import QHelpEvent
 from PySide6.QtTest import QTest
@@ -11,6 +9,8 @@ from PySide6.QtWidgets import QApplication, QLabel
 
 from app.core.roster import SoldierInput
 from app.data.database import Database
+from app.demo.lecture import write_pdf as write_lecture
+from app.demo.photos import DPI, answered_photo, photograph, printed, save, shade
 from app.importers.question_excel import sample_questions
 from app.importers.soldier_excel import write_template
 from app.sheet import layout as sl

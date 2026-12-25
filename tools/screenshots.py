@@ -17,24 +17,24 @@ width, height, scale = (sys.argv[2:5] + ["1366", "728", "1"][len(sys.argv[2:5]) 
 os.environ["QT_SCALE_FACTOR"] = scale
 
 import numpy as np  # noqa: E402
-from fake_lecture import write_lecture  # noqa: E402
-from fake_photos import answered_photo  # noqa: E402
-from make_sample import people  # noqa: E402
 from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtGui import QPainter  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QScrollArea  # noqa: E402
 
 from app.core.grading import read_marks  # noqa: E402
 from app.core.questions import APPROVED  # noqa: E402
 from app.core.roster import SoldierInput  # noqa: E402
 from app.data.database import Database  # noqa: E402
-from app.importers.lecture_pdf import read_lecture  # noqa: E402
+from app.demo import create_demo, people  # noqa: E402
+from app.demo.lecture import write_pdf as write_lecture  # noqa: E402
+from app.demo.photos import answered_photo  # noqa: E402
+from app.importers.lecture_file import read_lecture  # noqa: E402
 from app.importers.question_excel import QuestionRow, sample_questions  # noqa: E402
 from app.sheet.reader import read_sheet  # noqa: E402
 from app.ui import dialogs, sound, theme  # noqa: E402
 from app.ui.pages.exam_dialogs import ExamViewDialog, ExportDialog  # noqa: E402
-from app.ui.pages.pdf import DraftDialog, PageDialog  # noqa: E402
+from app.ui.pages.pdf import DraftDialog, PageDialog, PassageDialog  # noqa: E402
 from app.ui.pages.question_dialogs import (  # noqa: E402
     QuestionDialog,
     QuestionImportDialog,
@@ -44,6 +44,7 @@ from app.ui.pages.question_dialogs import (  # noqa: E402
 from app.ui.pages.scan_dialogs import AssignDialog, ResultDialog  # noqa: E402
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog  # noqa: E402
 from app.ui.pages.stats_dialogs import PersonDialog, QuestionStatDialog  # noqa: E402
+from app.ui.session import DemoDialog  # noqa: E402
 from app.ui.window import MainWindow  # noqa: E402
 
 app = QApplication([])
@@ -259,4 +260,44 @@ dialog_shot("73-pdf-sua", DraftDialog(page, page.repo, page.current, ""))
 window.show_page(window.home)
 window.home.cards["soldiers"].setFocus(Qt.FocusReason.TabFocusReason)
 shot("12-trang-chu")
+database.close()
+
+demo = Path(folder.name) / "mau"
+create_demo(demo)
+database = Database(demo / "data.db")
+window.close()
+window = MainWindow(database, demo=True)
+window.resize(int(width), int(height))
+window.show()
+window.show_page(window.home)
+shot("80-mau-trang-chu")
+for number, page in enumerate(
+    (window.soldiers, window.questions, window.exams, window.scan, window.stats, window.settings),
+    start=81,
+):
+    window.show_page(page)
+    shot(f"{number}-mau")
+window.settings.findChild(QScrollArea).verticalScrollBar().setValue(10_000)
+shot("87-mau-cai-dat-cuoi")
+window.stats.show_view(2)
+window.show_page(window.stats)
+dialog_shot("88-mau-lich-su", PersonDialog(window.stats, window.stats.people.model.rows[0]))
+page = window.pdf
+window.show_page(page)
+page.show_lecture(read_lecture(ROOT / "samples" / "bai-giang-gia.doc"))
+page.table.selectRow(6)
+shot("89-word-goi-y")
+dialog_shot("90-word-cho-nguon", PassageDialog(page, page.lecture, page.current))
+dialog_shot(
+    "91-bao-loi",
+    dialogs.MessageDialog(
+        window,
+        "error",
+        "Có lỗi xảy ra",
+        "Dữ liệu đã lưu vẫn còn nguyên. Chi tiết lỗi được ghi trong:\n"
+        r"C:\Users\nguoidung\AppData\Local\NhanThucChinhTri\app.log",
+        "Đã hiểu",
+    ),
+)
+dialog_shot("92-dang-tao-mau", DemoDialog(window, demo))
 database.close()

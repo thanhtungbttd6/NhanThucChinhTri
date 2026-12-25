@@ -58,8 +58,21 @@ def documents() -> str:
     return QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
 
 
+_sample_files: Path | None = None
+
+
+def set_sample_files(folder: Path | None) -> None:
+    """Khi xem dữ liệu mẫu, các hộp chọn tệp mở sẵn ở thư mục tệp mẫu."""
+    global _sample_files
+    _sample_files = folder
+
+
+def open_folder(place=QStandardPaths.StandardLocation.DocumentsLocation) -> str:
+    return str(_sample_files or QStandardPaths.writableLocation(place))
+
+
 def pick_excel(parent: QWidget) -> Path | None:
-    path, _ = QFileDialog.getOpenFileName(parent, "Chọn tệp Excel", documents(), EXCEL_FILTER)
+    path, _ = QFileDialog.getOpenFileName(parent, "Chọn tệp Excel", open_folder(), EXCEL_FILTER)
     return Path(path) if path else None
 
 

@@ -36,6 +36,7 @@ from app.core.vietnamese import contains_words, name_key, text_key
 from app.sheet import layout as sl
 from app.sheet.reader import SheetScan, load_pages, read_sheet
 from app.ui import dialogs, icons, theme
+from app.ui.forms import open_folder
 from app.ui.pages.scan_dialogs import GRADE_STYLES, AssignDialog, ResultDialog
 from app.ui.table import EmptyState, RowDelegate, RowModel, RowTable, paint_pill, paint_text
 from app.ui.widgets import SHADOW_MARGIN, PageHeader, Panel, Tile, button, label
@@ -440,7 +441,7 @@ class ScanPage(QWidget):
         self.start(paths)
 
     def pick(self) -> None:
-        pictures = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation)
+        pictures = open_folder(QStandardPaths.StandardLocation.PicturesLocation)
         pattern = " ".join(f"*{suffix}" for suffix in SUFFIXES)
         names, _ = QFileDialog.getOpenFileNames(
             self, "Chọn ảnh phiếu trả lời", pictures, f"Ảnh hoặc PDF ({pattern})"

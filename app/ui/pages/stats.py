@@ -228,9 +228,10 @@ class Overview(QScrollArea):
 
         result = self._panel("Kết quả chung")
         numbers = QGridLayout()
-        numbers.setHorizontalSpacing(24)
+        numbers.setHorizontalSpacing(18)
         numbers.setVerticalSpacing(0)
         self.numbers = {"rate": label("", "figure")}
+        self.numbers["rate"].setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         numbers.addWidget(self.numbers["rate"], 0, 0)
         numbers.addWidget(label("Tỷ lệ đạt", "muted"), 1, 0)
         for key, name in (

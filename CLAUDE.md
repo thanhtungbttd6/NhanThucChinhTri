@@ -9,7 +9,7 @@ Trả lời người dùng và viết chữ trên giao diện bằng tiếng Vi�
 - **Offline:** không gọi mạng khi chạy. Phông chữ, icon, thư viện đều đóng kèm.
 - **Dữ liệu thật không vào Git:** không commit danh sách quân nhân, tên đơn vị thật, ảnh phiếu, câu hỏi nội bộ, tệp `.db`. Test và `samples/` chỉ dùng dữ liệu giả. Ngoại lệ: `assets/questions.json` được nêu Quân khu 3, Sư đoàn 395 theo nguồn đã công bố.
 - **Không mất bài, không sai điểm:** ghi dữ liệu trong transaction; sao lưu tệp dữ liệu trước khi đổi cấu trúc bảng.
-- **Không tự bịa nội dung chính trị:** câu tạo từ PDF ở trạng thái `draft`, kèm tên tệp và số trang nguồn. Chỉ câu cán bộ đã duyệt mới được đưa vào đề.
+- **Không tự bịa nội dung chính trị:** câu tạo từ PDF, Word ở trạng thái `draft`, kèm tên tệp và số trang (hoặc số đoạn) nguồn. Chỉ câu cán bộ đã duyệt mới được đưa vào đề.
 - **Giấy phép:** không thêm PyMuPDF (AGPL), Qt Charts hay gói `PySide6` đầy đủ (chỉ dùng `PySide6-Essentials`). Biểu đồ tự vẽ bằng `QPainter`.
 
 ## Công nghệ
@@ -25,6 +25,7 @@ app/data/        SQLite: schema, migration, truy vấn
 app/sheet/       bố cục phiếu, in phiếu, đọc phiếu từ ảnh
 app/importers/   Excel, Word, PDF
 app/exporters/   báo cáo Excel
+app/demo/        dữ liệu mẫu: người, bài làm, ảnh phiếu, bài giảng giả
 app/ui/          cửa sổ, trang, thành phần dùng chung, theme.py
 assets/          phông chữ, icon SVG, hình minh họa
 samples/         tệp mẫu, dữ liệu giả
@@ -47,8 +48,9 @@ tests/
 
 - Mỗi đợt rút một bộ câu, các mã đề chỉ đảo thứ tự câu và phương án. Tỷ lệ chủ đề và mức độ phải khớp chính xác; không ghép được thì báo, không tự hạ yêu cầu.
 - Câu hỏi: 4 phương án, 1 đáp án đúng, 3 mức độ (Nhận biết, Thông hiểu, Vận dụng). Câu mẫu và câu nhập Excel vào ở trạng thái `draft`; mọi câu mẫu phải có nguồn.
-- Câu từ PDF: `core/lecture.py` dọn chữ, `core/drafting.py` tạo câu nháp. Đáp án và câu dẫn phải là nguyên văn trong tài liệu; tài liệu không ghi đáp án thì để trống, không đoán.
+- Câu từ tài liệu: `importers/lecture_file.py` đọc PDF, `importers/word.py` đọc `.docx` và `.doc` không cần Word, `core/lecture.py` dọn chữ, `core/drafting.py` tạo câu nháp. Đáp án và câu dẫn phải là nguyên văn trong tài liệu; tài liệu không ghi đáp án thì để trống, không đoán.
 - Danh sách chiến sĩ: chỉ họ tên và đơn vị là bắt buộc. Tên xếp theo tên gọi trước; cấp bậc xếp theo quân hàm. Nhập Excel bỏ qua dòng lỗi, báo số dòng, không nhập trùng họ tên và quê quán trong cùng đơn vị.
+- Dữ liệu mẫu nằm ở thư mục riêng `du-lieu-mau` với tệp `data.db` riêng; `ui/session.py` chuyển qua lại bằng cách mở cửa sổ mới. Không bao giờ ghi dữ liệu mẫu vào dữ liệu của đơn vị.
 - Khi đã có bảng bài làm: không xóa hẳn chiến sĩ có lịch sử kiểm tra, chỉ ẩn khỏi danh sách.
 
 ## Phiếu trả lời và đọc ảnh

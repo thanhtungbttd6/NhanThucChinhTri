@@ -1,9 +1,11 @@
 """Cửa sổ chính và chuyển trang."""
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QFrame,
     QGraphicsOpacityEffect,
+    QHBoxLayout,
     QLabel,
     QStackedWidget,
     QVBoxLayout,
@@ -17,7 +19,7 @@ from app.data.question_repository import QuestionRepository
 from app.data.result_repository import ResultRepository
 from app.data.roster_repository import RosterRepository
 from app.paths import ASSETS
-from app.ui import dialogs, sound
+from app.ui import dialogs, icons, sound, theme
 from app.ui.pages.exam_editor import ExamEditorPage
 from app.ui.pages.exams import ExamsPage
 from app.ui.pages.home import FEATURES, HomePage
@@ -28,10 +30,15 @@ from app.ui.pages.settings import SettingsPage
 from app.ui.pages.soldiers import SoldiersPage
 from app.ui.pages.stats import StatsPage
 from app.ui.pages.welcome import WelcomePage
+from app.ui.widgets import button, label
 
 
 class MainWindow(QWidget):
-    def __init__(self, database: Database):
+    """`demo` là đang xem dữ liệu mẫu: có dải nhắc phía trên và nút về dữ liệu thật."""
+
+    switch_data = Signal(bool, bool)  # (mở dữ liệu mẫu, tạo lại từ đầu)
+
+    def __init__(self, database: Database, demo: bool = False):
         super().__init__()
         self.db = database
         self.setObjectName("window")
@@ -46,7 +53,7 @@ class MainWindow(QWidget):
         self.welcome = WelcomePage()
         questions = QuestionRepository(database)
         exams = ExamRepository(database)
-        self.home = HomePage(roster, questions, exams)
+        self.home = HomePage(roster, questions, exams, demo)
         self.soldiers = SoldiersPage(roster)
         self.questions = QuestionsPage(questions)
         self.pdf = PdfPage(questions)
@@ -55,7 +62,7 @@ class MainWindow(QWidget):
         results = ResultRepository(database)
         self.scan = ScanPage(exams, results)
         self.stats = StatsPage(exams, results)
-        self.settings = SettingsPage(database, exams, lambda: self.scan.busy)
+        self.settings = SettingsPage(database, exams, lambda: self.scan.busy, demo)
         self._features = {
             "soldiers": self.soldiers,
             "questions": self.questions,
@@ -68,12 +75,16 @@ class MainWindow(QWidget):
         self.stack = QStackedWidget()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        if demo:
+            layout.addWidget(self._demo_bar())
         layout.addWidget(self.stack)
         for page in (self.welcome, self.home, *self._features.values(), self.exam_editor):
             self.stack.addWidget(page)
 
         self.welcome.start.connect(lambda: self.show_page(self.home))
         self.home.open_feature.connect(self.open_feature)
+        self.home.open_demo.connect(lambda: self._switch(True))
+        self.settings.open_demo.connect(lambda fresh: self._switch(True, fresh))
         self.home.sound_button.toggled_sound.connect(
             lambda on: self.db.set_setting("sound", "1" if on else "0")
         )
@@ -92,6 +103,36 @@ class MainWindow(QWidget):
         self.exam_editor.open_soldiers.connect(lambda: self.show_page(self.soldiers))
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, self._escape)
         self.welcome.on_show()
+
+    def _demo_bar(self) -> QFrame:
+        bar = QFrame()
+        bar.setProperty("role", "banner")
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(20, 5, 20, 5)
+        row.setSpacing(10)
+        mark = QLabel()
+        mark.setPixmap(icons.pixmap("info", theme.ACCENT_DARK, 18))
+        row.addWidget(mark)
+        row.addWidget(label("Đang xem dữ liệu mẫu", "label"))
+        row.addWidget(
+            label("Tên người và điểm đều là giả, không lẫn vào dữ liệu của bạn.", "muted")
+        )
+        row.addStretch()
+        row.addWidget(
+            button("Về dữ liệu của tôi", "arrow-left", on_click=lambda: self._switch(False))
+        )
+        return bar
+
+    def _switch(self, demo: bool, fresh: bool = False) -> None:
+        if self.scan.busy:
+            text = "Phần mềm đang đọc ảnh phiếu. Hãy đợi đọc xong rồi chuyển."
+            dialogs.inform(self, "warning", "Chưa chuyển được", text)
+        elif self.pdf.may_discard() and (not fresh or self._confirm_fresh()):
+            self.switch_data.emit(demo, fresh)
+
+    def _confirm_fresh(self) -> bool:
+        text = "Mọi thay đổi bạn làm trên dữ liệu mẫu sẽ mất. Dữ liệu của bạn không bị ảnh hưởng."
+        return dialogs.confirm(self, "warning", "Tạo lại dữ liệu mẫu?", text, "Tạo lại")
 
     def closeEvent(self, event) -> None:
         self.scan.wait_for_job()

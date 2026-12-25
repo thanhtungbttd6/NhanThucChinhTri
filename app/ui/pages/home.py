@@ -7,13 +7,13 @@ from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 from app import APP_NAME
 from app.ui import icons
-from app.ui.widgets import FeatureCard, SoundButton, label
+from app.ui.widgets import FeatureCard, SoundButton, button, label
 
 # khóa, tên, mô tả, hình, đã dùng được
 FEATURES = (
     ("soldiers", "Danh sách chiến sĩ", "Hồ sơ, tìm kiếm, nhập từ Excel", True),
     ("questions", "Ngân hàng câu hỏi", "Soạn, phân loại, duyệt câu", True),
-    ("pdf", "Tạo câu hỏi từ PDF", "Gợi ý câu hỏi từ bài giảng", True),
+    ("pdf", "Câu hỏi từ tài liệu", "Gợi ý từ bài giảng PDF, Word", True),
     ("exam", "Đợt kiểm tra", "Tạo đề, in đề và phiếu trả lời", True),
     ("scan", "Chấm phiếu", "Chấm tự động từ ảnh phiếu tô", True),
     ("stats", "Thống kê", "Tỷ lệ giỏi, khá, đạt, không đạt", True),
@@ -24,8 +24,9 @@ WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "T
 
 class HomePage(QWidget):
     open_feature = Signal(str)
+    open_demo = Signal()
 
-    def __init__(self, roster, questions, exams):
+    def __init__(self, roster, questions, exams, demo: bool = False):
         super().__init__()
         self._roster = roster
         self._questions = questions
@@ -43,6 +44,8 @@ class HomePage(QWidget):
         top.addStretch()
         self.today = label("", "muted")
         top.addWidget(self.today)
+        if not demo:
+            top.addWidget(button("Xem dữ liệu mẫu", "eye", on_click=self.open_demo.emit))
         self.sound_button = SoundButton()
         top.addWidget(self.sound_button)
         outer.addLayout(top)
@@ -63,9 +66,11 @@ class HomePage(QWidget):
         lead.setAlignment(Qt.AlignmentFlag.AlignCenter)
         column.addWidget(lead)
         column.addSpacing(6)
-        self._rows = QVBoxLayout()
+        self._grid = QWidget()
+        self._rows = QVBoxLayout(self._grid)
+        self._rows.setContentsMargins(0, 0, 0, 0)
         self._rows.setSpacing(0)
-        column.addLayout(self._rows)
+        column.addWidget(self._grid)
         column.addStretch(2)
         area.setWidget(content)
         outer.addWidget(area, 1)
@@ -96,6 +101,8 @@ class HomePage(QWidget):
                 row.addWidget(card)
             row.addStretch()
             self._rows.addLayout(row)
+        # Chiều cao cố định để lề trên và lề dưới chia đúng phần còn trống.
+        self._grid.setFixedHeight(self._rows.count() * FeatureCard.HEIGHT)
 
     def resizeEvent(self, event) -> None:
         self._arrange(max(1, min(4, (self.width() - 44) // FeatureCard.WIDTH)))

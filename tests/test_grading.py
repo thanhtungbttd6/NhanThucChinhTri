@@ -5,7 +5,6 @@ from fractions import Fraction
 
 import numpy as np
 import pytest
-from fake_photos import answered_photo, save
 
 from app.core.exams import ExamInput, even_shares, sheet_code
 from app.core.grading import (
@@ -30,6 +29,7 @@ from app.data.exam_repository import ExamRepository
 from app.data.question_repository import QuestionRepository
 from app.data.result_repository import ResultRepository
 from app.data.roster_repository import RosterRepository
+from app.demo.photos import answered_photo, save
 from app.importers.question_excel import sample_questions
 from app.sheet.reader import load_pages, read_sheet
 

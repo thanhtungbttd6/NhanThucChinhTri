@@ -5,6 +5,7 @@ import shutil
 import sqlite3
 import tempfile
 import zipfile
+import zlib
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -69,7 +70,7 @@ def restore_backup(
             else:
                 shutil.copyfile(source, folder / _DATABASE)
             incoming = _open_checked(folder / _DATABASE)
-        except (sqlite3.DatabaseError, zipfile.BadZipFile, KeyError, EOFError) as error:
+        except (sqlite3.DatabaseError, zipfile.BadZipFile, zlib.error, KeyError, EOFError) as error:
             raise ValueError("Tệp này không phải bản sao lưu của phần mềm hoặc đã hỏng.") from error
         except RuntimeError as error:
             raise ValueError(str(error)) from error

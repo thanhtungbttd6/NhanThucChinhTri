@@ -24,6 +24,7 @@ KINDS = {
     NAME: "Tên riêng",
 }
 GAP = "……"
+PAGE, PARAGRAPH = "trang", "đoạn"  # cách chỉ vị trí trong tài liệu nguồn
 MAX_SUGGESTIONS = 150
 _MIN_LENGTH, _MAX_LENGTH = 40, 380
 _MAX_DEFINITION = 220
@@ -36,6 +37,11 @@ class Draft:
     page: int
     item: QuestionInput
     source_text: str = ""
+    unit: str = PAGE
+
+    @property
+    def place(self) -> str:
+        return f"{self.unit} {self.page}"
 
     @property
     def problems(self) -> list[str]:
@@ -446,7 +452,7 @@ def _thin_out(found: list, limit: int) -> list:
     return [found[index * len(found) // limit] for index in range(limit)]
 
 
-def draft_questions(lines: Sequence[Line], file_name: str) -> list[Draft]:
+def draft_questions(lines: Sequence[Line], file_name: str, unit: str = PAGE) -> list[Draft]:
     """Mọi câu nháp của một tài liệu, theo thứ tự trang. Cùng tài liệu cho cùng kết quả."""
     rng = random.Random(file_name)
     ready, rest = existing_questions(lines)
@@ -459,6 +465,6 @@ def draft_questions(lines: Sequence[Line], file_name: str) -> list[Draft]:
         if key in seen:
             continue
         seen.add(key)
-        item = replace(item, explanation=text[:1000], source=f"{file_name}, trang {page}"[-300:])
-        result.append(Draft(len(result) + 1, kind, page, item, text))
+        item = replace(item, explanation=text[:1000], source=f"{file_name}, {unit} {page}"[-300:])
+        result.append(Draft(len(result) + 1, kind, page, item, text, unit))
     return result

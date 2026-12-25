@@ -2,7 +2,7 @@
 
 Ứng dụng Windows chạy offline, giúp cán bộ cấp đại đội tổ chức kiểm tra trắc nghiệm nhận thức chính trị: soạn ngân hàng câu hỏi, in đề, chấm phiếu tô từ ảnh chụp, lưu kết quả từng quân nhân và thống kê.
 
-> **Trạng thái:** đã có màn hình chào, trang chủ, danh sách chiến sĩ, ngân hàng câu hỏi, đợt kiểm tra, tạo câu hỏi từ PDF, chấm phiếu, thống kê và cài đặt. Phần đọc phiếu còn cần chỉnh theo ảnh chụp thật.
+> **Trạng thái:** đã có màn hình chào, trang chủ, danh sách chiến sĩ, ngân hàng câu hỏi, đợt kiểm tra, tạo câu hỏi từ PDF và Word, chấm phiếu, thống kê và cài đặt. Phần đọc phiếu còn cần chỉnh theo ảnh chụp thật.
 
 ## Quy trình sử dụng
 
@@ -19,14 +19,14 @@
 | Mục | Nội dung |
 | --- | --- |
 | Ngân hàng câu hỏi | Chia theo chủ đề và 3 mức độ; thêm, sửa, tìm, lọc, duyệt; nhập từ Excel, báo câu lỗi và câu trùng; có sẵn 300 câu mẫu |
-| Tạo câu hỏi từ PDF | Đọc bài giảng PDF có chữ, lấy câu trắc nghiệm soạn sẵn và gợi ý câu mới; xem trang nguồn, sửa, chọn câu rồi lưu ở trạng thái Chờ duyệt |
+| Câu hỏi từ tài liệu | Đọc bài giảng PDF, Word (`.docx`, `.doc`), lấy câu trắc nghiệm soạn sẵn và gợi ý câu mới; xem chỗ nguồn, sửa, chọn câu rồi lưu ở trạng thái Chờ duyệt |
 | Đợt kiểm tra | Danh sách các đợt; chọn người dự, số câu (5–60), số mã đề (1–8), tỷ lệ chủ đề và mức độ; xuất PDF đề, phiếu trả lời có tên từng người và đáp án |
 | Chấm phiếu | Nhập nhiều ảnh hoặc PDF một lần, tự nhận người qua mã QR, chấm và xếp loại; sửa ô tô ngay trên ảnh; nhập tay khi thiếu ảnh |
 | Quân nhân | Danh sách đại đội theo trung đội, tiểu đội; lịch sử từng người |
 | Thống kê | Tỷ lệ giỏi, khá, đạt, không đạt; so sánh đơn vị, chủ đề, mức độ và các đợt; câu hay sai; lịch sử từng người; báo cáo Excel |
-| Cài đặt | Mức điểm xếp loại, tên đơn vị, âm thanh, sao lưu và phục hồi |
+| Cài đặt | Mức điểm xếp loại, tên đơn vị, âm thanh, sao lưu và phục hồi, dữ liệu mẫu |
 
-Câu hỏi tạo từ PDF dựa trên quy tắc (mốc thời gian, số liệu, tên riêng, khái niệm), không dùng AI trên mạng. Câu nháp **phải được cán bộ duyệt** mới vào ngân hàng. Phương án sai lấy từ chỗ khác trong tài liệu hoặc số liệu gần đúng, nên có thể trùng ý với đáp án: cần đọc kỹ trước khi duyệt. Tệp gõ bằng phông `.VnTime` được đổi sang Unicode; PDF chỉ gồm ảnh quét chưa đọc được.
+Câu hỏi tạo từ tài liệu dựa trên quy tắc (mốc thời gian, số liệu, tên riêng, khái niệm), không dùng AI trên mạng. Câu nháp **phải được cán bộ duyệt** mới vào ngân hàng. Phương án sai lấy từ chỗ khác trong tài liệu hoặc số liệu gần đúng, nên có thể trùng ý với đáp án: cần đọc kỹ trước khi duyệt. Tệp gõ bằng phông `.VnTime` được đổi sang Unicode; PDF chỉ gồm ảnh quét chưa đọc được. Tệp Word không cần máy cài Word; riêng `.doc` không đọc được số thứ tự tự động (Câu 1, A, B…), gặp trường hợp này hãy lưu lại thành `.docx`.
 
 ## Bộ câu hỏi mẫu
 
@@ -60,18 +60,18 @@ git pull
 
 Dữ liệu nằm trong `%LOCALAPPDATA%\NhanThucChinhTri`. Thư mục `backups` ở đó giữ bản sao (không kèm ảnh phiếu) của 10 ngày dùng gần nhất. Muốn có bản đầy đủ kèm ảnh, dùng **Cài đặt > Sao lưu ngay**.
 
-Để thử nhanh phần nhập Excel, dùng `samples/danh-sach-chien-si-gia.xlsx`. Toàn bộ tên trong tệp là giả.
+### Xem thử bằng dữ liệu mẫu
 
-Chưa in được phiếu thì có thể thử phần Chấm phiếu bằng ảnh giả của đợt mới nhất. Lệnh dưới đây lưu ảnh vào `data\anh-phieu-gia`:
+Bấm **Xem dữ liệu mẫu** ở trang chủ hoặc trong Cài đặt. Phần mềm tạo sẵn 50 chiến sĩ giả ở 3 trung đội, 300 câu hỏi mẫu và 4 đợt kiểm tra đã chấm. Dữ liệu này nằm riêng trong thư mục `du-lieu-mau`, không lẫn vào dữ liệu của đơn vị. Bấm **Về dữ liệu của tôi** để quay lại.
+
+Khi đang xem dữ liệu mẫu, các hộp chọn tệp mở sẵn ở thư mục `tep-mau`: 6 ảnh phiếu chưa chấm, bài giảng PDF và Word, danh sách Excel. Đợt mới nhất trong dữ liệu mẫu để sẵn 3 phiếu cần xem lại.
+
+Trong bộ dữ liệu mẫu, 300 câu được đánh dấu đã duyệt để tạo đề được. Trong dữ liệu của đơn vị, câu mẫu vẫn phải được cán bộ duyệt.
+
+Muốn có ảnh phiếu giả cho đợt mới nhất trong dữ liệu của mình, lưu vào `data\anh-phieu-gia`:
 
 ```powershell
 .venv\Scripts\python tools\fake_photos.py
-```
-
-Để thử phần Tạo câu hỏi từ PDF, tạo một bài giảng giả:
-
-```powershell
-.venv\Scripts\python tools\fake_lecture.py bai-giang-gia.pdf
 ```
 
 ## Tạo bản chạy cho Windows

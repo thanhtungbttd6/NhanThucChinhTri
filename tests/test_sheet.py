@@ -5,10 +5,10 @@ from datetime import date
 import numpy as np
 import pypdfium2
 import pytest
-from fake_photos import DPI, photograph, printed, shade
 
 from app.core.exams import Exam, ExamQuestion, Paper, Variant, VariantItem, sheet_code
 from app.core.questions import LETTERS
+from app.demo.photos import DPI, photograph, printed, shade
 from app.sheet import layout as sl
 from app.sheet import render
 from app.sheet.reader import load_image, read_sheet

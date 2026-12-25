@@ -35,7 +35,8 @@ _LOST_U = re.compile(
 @dataclass(frozen=True)
 class Line:
     text: str
-    page: int
+    page: int  # số trang, hoặc số đoạn khi tài liệu không ghi số trang
+    whole: bool = False  # đã là một đoạn trọn vẹn, không phải dòng bị ngắt
 
 
 @dataclass(frozen=True)
@@ -44,13 +45,15 @@ class Sentence:
     page: int
 
 
-def decode_tcvn3(pages: Sequence[str]) -> tuple[list[str], bool]:
+def decode_tcvn3(pages: Sequence[str], from_pdf: bool = True) -> tuple[list[str], bool]:
     """Đổi chữ phông .VnTime sang Unicode. Trả về (các trang, có phải đổi không)."""
     text = "".join(pages)
     old, modern = len(_TCVN3_ONLY.findall(text)), len(_MODERN.findall(text))
     letters = sum(c.isalpha() for c in text)
     if letters and old > letters * 0.03 and old > modern * 3:
-        return [_LOST_U.sub("\u00ad", page).translate(_TCVN3) for page in pages], True
+        if from_pdf:
+            pages = [_LOST_U.sub("\u00ad", page) for page in pages]
+        return [page.translate(_TCVN3) for page in pages], True
     return list(pages), False
 
 
@@ -85,7 +88,7 @@ def clean_lines(pages: Sequence[str]) -> list[Line]:
 
 
 def _starts_paragraph(line: Line, before: Line, typical: int) -> bool:
-    if _NEW_ITEM.match(line.text) or line.text.isupper() or before.text.isupper():
+    if line.whole or _NEW_ITEM.match(line.text) or line.text.isupper() or before.text.isupper():
         return True
     if before.text[-1] in '.!?:;…”"':
         return len(before.text) < typical * 0.8 or before.text[-1] == ":"

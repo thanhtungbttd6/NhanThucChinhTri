@@ -1,5 +1,4 @@
 import pytest
-from fake_lecture import HEADER, write_lecture
 from PySide6.QtGui import QPainter, QPdfWriter
 
 from app.core.drafting import DATE, DEFINITION, EXISTING, NAME, NUMBER, draft_questions
@@ -7,7 +6,9 @@ from app.core.lecture import Line, clean_lines, decode_tcvn3, sentences
 from app.core.questions import DRAFT, LETTERS, content_key
 from app.data.database import Database
 from app.data.question_repository import QuestionRepository
-from app.importers.lecture_pdf import page_picture, read_lecture, read_pages
+from app.demo.lecture import HEADER
+from app.demo.lecture import write_pdf as write_lecture
+from app.importers.lecture_file import page_picture, read_lecture, read_pages
 
 
 def lines(text, page=1):
@@ -183,7 +184,7 @@ def test_unreadable_files_explain_why(tmp_path):
     with pytest.raises(ValueError, match="hỏng"):
         read_lecture(broken)
     with pytest.raises(ValueError, match="PDF"):
-        read_lecture(tmp_path / "a.docx")
+        read_lecture(tmp_path / "a.txt")
     foreign = tmp_path / "la.pdf"
     _latin_pdf(foreign, "This document has no Vietnamese words in it at all. " * 8)
     with pytest.raises(ValueError, match="phông"):

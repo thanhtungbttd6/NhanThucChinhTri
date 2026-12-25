@@ -79,8 +79,9 @@ class GradeScale(QWidget):
 class SettingsPage(QWidget):
     back = Signal()
     restored = Signal()
+    open_demo = Signal(bool)  # True là tạo lại từ đầu
 
-    def __init__(self, database: Database, exams, busy: Callable[[], bool]):
+    def __init__(self, database: Database, exams, busy: Callable[[], bool], demo: bool = False):
         super().__init__()
         self.db = database
         self.exams = exams
@@ -106,8 +107,12 @@ class SettingsPage(QWidget):
         side.addStretch()
         grid.addWidget(self._grades_panel(), 0, 0)
         grid.addLayout(side, 0, 1)
-        grid.addWidget(self._backup_panel(), 1, 0, 1, 2)
-        grid.setRowStretch(2, 1)
+        # Khi xem dữ liệu mẫu thì ẩn phần sao lưu, tránh phục hồi dữ liệu thật vào nhầm chỗ.
+        backup = self._backup_panel()
+        backup.setHidden(demo)
+        grid.addWidget(backup, 1, 0, 1, 2)
+        grid.addWidget(self._demo_panel(demo), 2, 0, 1, 2)
+        grid.setRowStretch(3, 1)
         area = QScrollArea()
         area.setWidgetResizable(True)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -197,6 +202,20 @@ class SettingsPage(QWidget):
         self.sound_box.clicked.connect(self._set_sound)
         panel.body.addWidget(self.sound_box)
         panel.body.addStretch()
+        return panel
+
+    def _demo_panel(self, demo: bool) -> Panel:
+        panel = self._panel(
+            "layers",
+            "Dữ liệu mẫu",
+            "50 chiến sĩ giả, 300 câu hỏi mẫu và 4 đợt kiểm tra đã chấm để xem thử các chức năng. "
+            "Dữ liệu mẫu nằm riêng, không đụng đến dữ liệu của bạn.",
+        )
+        row = QHBoxLayout()
+        text, icon = ("Tạo lại dữ liệu mẫu", "rotate-ccw") if demo else ("Xem dữ liệu mẫu", "eye")
+        row.addWidget(button(text, icon, on_click=lambda: self.open_demo.emit(demo)))
+        row.addStretch()
+        panel.body.addLayout(row)
         return panel
 
     def _backup_panel(self) -> Panel:
