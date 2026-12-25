@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 from app.ui import icons, sound, theme
 from app.ui.widgets import SHADOW_MARGIN, Panel, button, label, paint_card
 
-# kiểu: (icon, màu icon, màu nền, âm thanh)
+# kiểu: (icon, màu icon, màu nền, âm thanh). "leave" là hỏi trước khi bỏ việc đang làm dở.
 KINDS = {
     "success": ("check", theme.SURFACE, theme.MOSS, "success"),
     "info": ("info", theme.TEXT, theme.ACCENT, "info"),
