@@ -67,8 +67,11 @@ def set_sample_files(folder: Path | None) -> None:
     _sample_files = folder
 
 
-def open_folder(place=QStandardPaths.StandardLocation.DocumentsLocation) -> str:
-    return str(_sample_files or QStandardPaths.writableLocation(place))
+def open_folder(place=QStandardPaths.StandardLocation.DocumentsLocation, sample: str = "") -> str:
+    """Nơi mở hộp chọn tệp. `sample` là thư mục con dùng khi đang xem dữ liệu mẫu."""
+    if _sample_files:
+        return str(_sample_files / sample)
+    return QStandardPaths.writableLocation(place)
 
 
 def pick_excel(parent: QWidget) -> Path | None:

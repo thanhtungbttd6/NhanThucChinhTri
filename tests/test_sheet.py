@@ -8,10 +8,10 @@ import pytest
 
 from app.core.exams import Exam, ExamQuestion, Paper, Variant, VariantItem, sheet_code
 from app.core.questions import LETTERS
-from app.demo.photos import DPI, photograph, printed, shade
+from app.demo.photos import BLUE_PEN, DPI, photograph, printed, save, shade
 from app.sheet import layout as sl
 from app.sheet import render
-from app.sheet.reader import load_image, read_sheet
+from app.sheet.reader import load_image, load_pages, read_sheet
 
 PAPERS = [
     Paper(1, 1, "Nguyễn Văn Giả", "Trung đội 1", "101"),
@@ -71,6 +71,25 @@ def test_photographed_sheet_reads_back(app, count, angle):
     assert scan.code == sheet_code(exam.uid, paper.number)
 
 
+@pytest.mark.parametrize("ink", [BLUE_PEN, (205, 120, 85), (120, 50, 25)])
+@pytest.mark.parametrize("suffix", [".jpg", ".JPEG", ".png"])
+def test_blue_ballpoint_in_jpg_and_png(app, tmp_path, ink, suffix):
+    """Bút bi xanh tô bằng nhiều nét gạch, kể cả mực nhạt, ảnh lưu JPG hoặc PNG."""
+    rng = np.random.default_rng(7)
+    exam, layout = make_exam(60), sl.layout_for(60)
+    page = printed(exam, PAPERS[0])
+    answers = rng.integers(0, 4, 60)
+    for question, option in enumerate(answers):
+        shade(page, layout, question, int(option), rng, ink=ink)
+    path = tmp_path / f"ảnh phiếu{suffix}"
+    save(path, photograph(page, rng, 4))
+    (image,) = load_pages(path)
+    scan = read_sheet(image)
+    expected = np.eye(4, dtype=bool)[answers]
+    assert scan.fill[expected].min() > 0.7 and scan.fill[~expected].max() < 0.15
+    assert scan.image.ndim == 3  # ảnh xem lại giữ màu mực
+
+
 def test_blank_and_double_marks_are_visible(app):
     rng = np.random.default_rng(1)
     exam, layout = make_exam(), sl.layout_for(30)
@@ -121,8 +140,7 @@ def test_printed_pdf_reads_back(app, tmp_path):
     render.write_pdf(path, "Phiếu", lambda c: render.sheets_pages(c, make_exam(60), PAPERS))
     with pypdfium2.PdfDocument(path) as pdf:
         for page, paper in zip(pdf, PAPERS, strict=True):
-            image = page.render(scale=DPI / 72, grayscale=True).to_numpy()
-            scan = read_sheet(image.reshape(image.shape[:2]).copy())
+            scan = read_sheet(page.render(scale=DPI / 72).to_numpy()[..., :3].copy())
             assert scan.code == sheet_code("ABC234", paper.number)
             assert scan.fill.max() < 0.2
 

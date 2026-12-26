@@ -13,6 +13,7 @@ from app.importers.lecture_file import read_lecture
 from app.ui import dialogs
 from app.ui.pages import scan as scan_module
 from app.ui.pages.scan import ScanJob
+from app.ui.pages.stats import PEOPLE
 from app.ui.widgets import PageHeader
 
 
@@ -102,7 +103,7 @@ def test_stats_and_scan_reopen_at_newest_exam(window, stats, editor, answers):
 
     window.open_feature("stats")
     stats.select_exam(first)
-    stats.show_view(2)
+    stats.show_view(PEOPLE)
     stats.search.setText("1")
     stats.people.sort_by(2)
     reopen(window, "stats")

@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import QProgressBar
 
 from app.data.database import Database
-from app.demo import FILES, FOLDER, create_demo
+from app.demo import FILES, FOLDER, create_demo, is_current
 from app.ui import dialogs, forms, sound
 from app.ui.window import MainWindow
 
@@ -36,7 +36,7 @@ class DemoDialog(dialogs.OverlayDialog):
         forms.dialog_title(
             self.body,
             "Đang chuẩn bị dữ liệu mẫu",
-            "50 chiến sĩ, 300 câu hỏi và 4 đợt kiểm tra. Chỉ cần đợi ở lần đầu.",
+            "40 chiến sĩ, 300 câu hỏi và 5 đợt kiểm tra. Chỉ cần đợi ở lần đầu.",
         )
         self.bar = QProgressBar()
         self.bar.setTextVisible(False)
@@ -87,7 +87,7 @@ class Session:
     def switch(self, demo: bool, fresh: bool = False) -> None:
         current = self.window
         path = self.demo_folder / "data.db"
-        if demo and (fresh or not path.exists()):
+        if demo and (fresh or not is_current(self.demo_folder)):
             if current.db.path == path:
                 current.db.close()  # Windows không cho thay tệp đang mở
             if not DemoDialog(current, self.demo_folder).run():

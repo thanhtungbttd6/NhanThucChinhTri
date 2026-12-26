@@ -1,6 +1,8 @@
-"""Thống kê: tổng quan một đợt, câu hay sai, lịch sử từng người và báo cáo Excel."""
+"""Thống kê từng đợt và chung các đợt: biểu đồ, xếp hạng, câu hay sai, báo cáo Excel."""
 
 import re
+from collections import defaultdict
+from fractions import Fraction
 from pathlib import Path
 
 from PySide6.QtCore import QRectF, Qt, QUrl, Signal
@@ -21,16 +23,22 @@ from PySide6.QtWidgets import (
 )
 
 from app.core.exams import Exam
-from app.core.grading import GRADES, format_score
+from app.core.grading import GRADES, Thresholds, format_score
 from app.core.questions import LEVELS
 from app.core.statistics import (
     Attempt,
     Person,
     QuestionStat,
+    Ranked,
+    Summary,
     correct_rates,
     format_percent,
     group_people,
+    rank_exam,
+    rank_people,
     summarize,
+    summarize_people,
+    summarize_people_units,
     summarize_units,
     tally_questions,
 )
@@ -53,8 +61,18 @@ from app.ui.table import EmptyState, RowDelegate, RowModel, RowTable, paint_pill
 from app.ui.widgets import SHADOW_MARGIN, PageHeader, Panel, button, label
 
 TREND_LIMIT = 8
-OVERVIEW, QUESTIONS, PEOPLE = range(3)
-VIEWS = (("Tổng quan", "chart-column"), ("Câu hay sai", "target"), ("Từng người", "history"))
+ONE_EXAM, ALL_EXAMS = range(2)
+SECTIONS = (("Từng đợt", "clipboard-list"), ("Chung các đợt", "layers"))
+OVERVIEW, RANKING, QUESTIONS, OVERALL, OVERALL_RANKING, PEOPLE = range(6)
+VIEWS = (  # (mục, tên, icon)
+    (ONE_EXAM, "Tổng quan", "chart-column"),
+    (ONE_EXAM, "Bảng xếp hạng", "trophy"),
+    (ONE_EXAM, "Câu hay sai", "target"),
+    (ALL_EXAMS, "Tổng quan chung", "chart-column"),
+    (ALL_EXAMS, "Bảng xếp hạng chung", "trophy"),
+    (ALL_EXAMS, "Từng người", "history"),
+)
+PEOPLE_VIEWS = (RANKING, OVERALL_RANKING, PEOPLE)  # có ô tìm tên và lọc đơn vị
 
 QUESTION_COLUMNS = (
     ("STT", None, 56),
@@ -92,6 +110,80 @@ PERSON_KEYS = {
     "grade": lambda p: list(GRADES).index(p.latest.grade) if p.latest else len(GRADES),
     "failed": lambda p: p.failed,
 }
+
+RANKING_COLUMNS = (
+    ("Hạng", "place", 84),
+    ("Họ và tên", "name", 240),
+    ("Đơn vị", "unit", 150),
+    ("Mã đề", "code", 100),
+    ("Đúng", "correct", 100),
+    ("Điểm", "score", 100),
+    ("Xếp loại", "grade", 150),
+    ("Thao tác", None, 90),
+)
+RANKING_KEYS = {
+    "place": lambda r: r.place,
+    "name": lambda r: name_key(r.item.result.full_name),
+    "unit": lambda r: (text_key(r.item.result.unit), r.place),
+    "code": lambda r: (r.item.result.code, r.place),
+    "correct": lambda r: r.item.result.correct,
+    "score": lambda r: r.item.result.score,
+    "grade": lambda r: r.place,
+}
+OVERALL_COLUMNS = (
+    ("Hạng", "place", 84),
+    ("Họ và tên", "name", 240),
+    ("Đơn vị", "unit", 120),
+    ("Đã thi", "done", 92),
+    ("Điểm TB", "average", 94),
+    ("Cao nhất", "highest", 98),
+    ("Thấp nhất", "lowest", 104),
+    ("Nhận thức", "grade", 140),
+    ("Thao tác", None, 90),
+)
+OVERALL_KEYS = {
+    "place": lambda r: r.place,
+    "name": lambda r: name_key(r.item.full_name),
+    "unit": lambda r: (text_key(r.item.unit), r.place),
+    "done": lambda r: len(r.item.done),
+    "average": lambda r: r.item.average,
+    "highest": lambda r: max(_scores(r.item)),
+    "lowest": lambda r: min(_scores(r.item)),
+    "grade": lambda r: r.place,
+}
+
+
+def _scores(person: Person) -> list[Fraction]:
+    return [a.result.score for a in person.done]
+
+
+def _ranking_cells(_row: int, ranked: Ranked[Attempt]) -> tuple[str, ...]:
+    result = ranked.item.result
+    return (
+        str(ranked.place),
+        result.full_name,
+        result.unit,
+        result.code,
+        f"{result.correct}/{result.question_count}",
+        format_score(result.score),
+        GRADES[ranked.item.grade],
+        "",
+    )
+
+
+def _overall_cells(_row: int, ranked: Ranked[Person], grade: str) -> tuple[str, ...]:
+    person, scores = ranked.item, _scores(ranked.item)
+    return (
+        str(ranked.place),
+        person.full_name,
+        person.unit,
+        f"{len(scores)}/{len(person.attempts)} đợt",
+        format_score(person.average),
+        format_score(max(scores)),
+        format_score(min(scores)),
+        GRADES[grade],
+        "",
+    )
 
 
 def _question_cells(row: int, stat: QuestionStat) -> tuple[str, ...]:
@@ -153,10 +245,53 @@ class PersonDelegate(RowDelegate):
         if field == "grade":
             painter.setPen(QColor(theme.TEXT_MUTED))
         elif field == "average":
-            font = QFont(option.font)
-            font.setWeight(QFont.Weight.DemiBold)
-            painter.setFont(font)
+            painter.setFont(_semibold(option.font))
         paint_text(painter, area, index.data())
+
+
+class RankingDelegate(RowDelegate):
+    """Ba hạng đầu có huy chương kèm số hạng."""
+
+    actions = (("view", "history", "Xem lịch sử các đợt"),)
+    row_height = 48
+
+    def __init__(self, columns: tuple, grade_of):
+        super().__init__()
+        self._fields = [column[1] for column in columns]
+        self._grade_of = grade_of
+
+    def paint_number(self, painter: QPainter, option, index, ranked: Ranked) -> None:
+        rect = option.rect
+        if ranked.place > len(theme.MEDALS):
+            super().paint_number(painter, option, index, ranked)
+            return
+        color, background = theme.MEDALS[ranked.place - 1]
+        pill = QRectF(rect.center().x() - 27, rect.center().y() - 14, 54, 28)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(background))
+        painter.drawRoundedRect(pill, 14, 14)
+        box = QRectF(pill.left() + 8, pill.center().y() - 8.5, 17, 17)
+        icons.paint_icon(painter, "medal", box, color)
+        painter.setPen(QColor(theme.TEXT))
+        painter.setFont(_semibold(option.font))
+        paint_text(painter, pill.toRect().adjusted(30, 0, 0, 0), index.data())
+
+    def paint_cell(self, painter: QPainter, option, index, ranked: Ranked) -> None:
+        area = option.rect.adjusted(12, 0, -8, 0)
+        field = self._fields[index.column()]
+        if field == "grade":
+            icon, color, background = GRADE_STYLES[self._grade_of(ranked.item)]
+            paint_pill(painter, area, index.data(), color, background, icon)
+            return
+        if field in ("score", "average") or (field == "name" and ranked.place <= 3):
+            painter.setFont(_semibold(option.font))
+        paint_text(painter, area, index.data())
+
+
+def _semibold(font: QFont) -> QFont:
+    font = QFont(font)
+    font.setWeight(QFont.Weight.DemiBold)
+    return font
 
 
 class RowsView(QWidget):
@@ -217,11 +352,11 @@ class RowsView(QWidget):
 
 
 class Overview(QScrollArea):
-    """Các biểu đồ của một đợt. Màn hình hẹp thì xếp một cột."""
+    """Các biểu đồ của một đợt, hoặc chung các đợt. Màn hình hẹp thì xếp một cột."""
 
     exam_chosen = Signal(int)
 
-    def __init__(self):
+    def __init__(self, overall: bool = False):
         super().__init__()
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -230,7 +365,7 @@ class Overview(QScrollArea):
         column.setContentsMargins(4, 0, 4, 0)
         column.setSpacing(0)
 
-        result = self._panel("Kết quả chung")
+        result = self._panel("Mức độ nhận thức chung" if overall else "Kết quả đợt")
         numbers = QGridLayout()
         numbers.setHorizontalSpacing(18)
         numbers.setVerticalSpacing(0)
@@ -239,9 +374,9 @@ class Overview(QScrollArea):
         numbers.addWidget(self.numbers["rate"], 0, 0)
         numbers.addWidget(label("Tỷ lệ đạt", "muted"), 1, 0)
         for key, name in (
-            ("done", "Đã chấm"),
+            ("done", "Người đã thi" if overall else "Đã chấm"),
             ("average", "Điểm trung bình"),
-            ("absent", "Chưa nộp"),
+            ("last", "Đợt đã chấm" if overall else "Chưa nộp"),
         ):
             self.numbers[key] = label("", "number")
             column_index = numbers.columnCount()
@@ -306,40 +441,55 @@ class Overview(QScrollArea):
     def show_exam(
         self, exam: Exam, attempts: list[Attempt], stats: list[QuestionStat], exams: list[Exam]
     ) -> None:
-        groups = {e.id: [] for e in exams}
-        for attempt in attempts:
-            groups[attempt.exam.id].append(attempt.result)
-        results = groups[exam.id]
+        summaries = _exam_summaries(exams, attempts)
+        results = [a.result for a in attempts if a.exam.id == exam.id]
         total = summarize(results, exam.thresholds)
-        self.numbers["rate"].setText(format_percent(total.pass_rate))
-        self.numbers["done"].setText(f"{total.done}/{total.participants}")
-        self.numbers["average"].setText(
-            "–" if total.average is None else format_score(total.average)
-        )
-        self.numbers["absent"].setText(str(total.absent))
-        marks = exam.thresholds
-        notes = [
-            f"Giỏi từ {format_score(marks.excellent)}, khá từ {format_score(marks.good)}, "
-            f"đạt từ {format_score(marks.passed)} điểm."
-        ]
+        notes = [_marks_text(exam.thresholds)]
         if total.review:
-            notes.append(f"Còn {total.review} phiếu chờ xem lại, chưa tính vào thống kê.")
-        self.note.setText(" ".join(notes))
-        self.bar.set_grades(total.grades)
-        self.legend.set_grades(total.grades)
+            notes.append(f"Còn {total.review} phiếu chờ duyệt, chưa tính vào thống kê.")
+        self._show_result(total, str(total.absent), " ".join(notes))
         self.units.set_units(summarize_units(results, exam.thresholds))
-
-        summaries = [(e, summarize(groups[e.id], e.thresholds)) for e in reversed(exams)]
         graded = [(e, s) for e, s in summaries if s.done or e.id == exam.id]
         place = next(i for i, (e, _) in enumerate(graded) if e.id == exam.id)
         end = max(place + 1, len(graded)) if place >= len(graded) - TREND_LIMIT else place + 1
+        self._show_trend(graded[max(0, end - TREND_LIMIT) : end], exam.id)
+        self._show_answers(stats)
+
+    def show_overall(
+        self,
+        people: list[Person],
+        marks: Thresholds,
+        attempts: list[Attempt],
+        stats: list[QuestionStat],
+        exams: list[Exam],
+    ) -> None:
+        graded = [(e, s) for e, s in _exam_summaries(exams, attempts) if s.done]
+        note = f"Mỗi người tính theo điểm trung bình các đợt đã thi. {_marks_text(marks)}"
+        self._show_result(summarize_people(people, marks), str(len(graded)), note)
+        self.units.set_units(summarize_people_units(people, marks))
+        self._show_trend(graded[-TREND_LIMIT:], None)
+        self._show_answers(stats)
+
+    def _show_result(self, total: Summary, last: str, note: str) -> None:
+        self.numbers["rate"].setText(format_percent(total.pass_rate))
+        self.numbers["done"].setText(f"{total.done}/{total.participants}")
+        average = "–" if total.average is None else format_score(total.average)
+        self.numbers["average"].setText(average)
+        self.numbers["last"].setText(last)
+        self.note.setText(note)
+        self.bar.set_grades(total.grades)
+        self.legend.set_grades(total.grades)
+
+    def _show_trend(self, exams: list[tuple[Exam, Summary]], current: int | None) -> None:
         self.trend.set_points(
             [
                 TrendPoint(e.id, f"{e.exam_date:%d/%m/%y}", f"{e.name}, {e.exam_date:%d/%m/%Y}", s)
-                for e, s in graded[max(0, end - TREND_LIMIT) : end]
+                for e, s in exams
             ],
-            exam.id,
+            current,
         )
+
+    def _show_answers(self, stats: list[QuestionStat]) -> None:
         topics = correct_rates(stats, lambda q: q.topic)
         order = sorted(topics, key=lambda name: (-topics[name][0] / (topics[name][1] or 1), name))
         self.topics.set_rows([RateRow(name, *topics[name]) for name in order])
@@ -347,6 +497,21 @@ class Overview(QScrollArea):
         self.levels.set_rows(
             [RateRow(name, *levels[level]) for level, name in LEVELS.items() if level in levels]
         )
+
+
+def _marks_text(marks: Thresholds) -> str:
+    return (
+        f"Giỏi từ {format_score(marks.excellent)}, khá từ {format_score(marks.good)}, "
+        f"đạt từ {format_score(marks.passed)} điểm."
+    )
+
+
+def _exam_summaries(exams: list[Exam], attempts: list[Attempt]) -> list[tuple[Exam, Summary]]:
+    """Kết quả từng đợt, từ cũ đến mới."""
+    groups = {exam.id: [] for exam in exams}
+    for attempt in attempts:
+        groups[attempt.exam.id].append(attempt.result)
+    return [(e, summarize(groups[e.id], e.thresholds)) for e in reversed(exams)]
 
 
 class StatsPage(QWidget):
@@ -363,14 +528,25 @@ class StatsPage(QWidget):
         self._attempts: list[Attempt] = []
         self._stats: list[QuestionStat] = []
         self._people: list[Person] = []
+        self._marks = Thresholds()
+        self._overall_ready = False  # số liệu chung chỉ tính khi mở mục đó
         self._updating = False
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(4, 0, 4, 0)
         outer.setSpacing(0)
         self.export_button = button("Xuất Excel", "file-down", "primary", self.export)
+        self.sections = QButtonGroup(self)
+        for index, (name, icon) in enumerate(SECTIONS):
+            choice = button(name, icon, "step")
+            choice.setCheckable(True)
+            self.sections.addButton(choice, index)
+        self.sections.idClicked.connect(self.show_section)
         header = PageHeader(
-            "Thống kê", "Kết quả từng đợt, từng đơn vị và từng người", self.export_button
+            "Thống kê",
+            "Kết quả từng đợt và chung các đợt",
+            *self.sections.buttons(),
+            self.export_button,
         )
         header.back.connect(self.back)
         outer.addWidget(header)
@@ -380,7 +556,7 @@ class StatsPage(QWidget):
         tools.setContentsMargins(24, 10, 24, 0)
         tools.setSpacing(8)
         self.tabs = QButtonGroup(self)
-        for index, (name, icon) in enumerate(VIEWS):
+        for index, (_, name, icon) in enumerate(VIEWS):
             tab = button(name, icon, "chip")
             tab.setCheckable(True)
             self.tabs.addButton(tab, index)
@@ -391,26 +567,45 @@ class StatsPage(QWidget):
         self.exam_box = QComboBox()
         self.exam_box.setAccessibleName("Đợt kiểm tra")
         self.exam_box.setMaxVisibleItems(12)
-        self.exam_box.setMinimumWidth(420)
+        self.exam_box.setMinimumWidth(230)
         self.exam_box.currentIndexChanged.connect(self._exam_changed)
         tools.addWidget(self.exam_box)
         self.unit_box = QComboBox()
         self.unit_box.setAccessibleName("Lọc theo đơn vị")
-        self.unit_box.currentIndexChanged.connect(self._show_people)
+        self.unit_box.setMinimumWidth(150)
+        self.unit_box.currentIndexChanged.connect(self._show_lists)
         tools.addWidget(self.unit_box)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Tìm họ tên…")
         self.search.setClearButtonEnabled(True)
-        self.search.setFixedWidth(230)
+        self.search.setFixedWidth(180)
         self.search.addAction(
             icons.icon("search", theme.TEXT_MUTED), QLineEdit.ActionPosition.LeadingPosition
         )
-        self.search.textChanged.connect(self._show_people)
+        self.search.textChanged.connect(self._show_lists)
         tools.addWidget(self.search)
         outer.addWidget(self.tools)
 
         self.overview = Overview()
         self.overview.exam_chosen.connect(self.select_exam)
+        self.overall = Overview(overall=True)
+        self.overall.exam_chosen.connect(self._open_exam)
+        self.ranking = RowsView(
+            RANKING_COLUMNS,
+            _ranking_cells,
+            RankingDelegate(RANKING_COLUMNS, lambda attempt: attempt.grade),
+            RANKING_KEYS,
+            ("place", False),
+        )
+        self.ranking.opened.connect(lambda ranked: self._open_person(ranked.item.soldier_id))
+        self.overall_ranking = RowsView(
+            OVERALL_COLUMNS,
+            lambda row, r: _overall_cells(row, r, self._marks.grade(r.item.average)),
+            RankingDelegate(OVERALL_COLUMNS, lambda person: self._marks.grade(person.average)),
+            OVERALL_KEYS,
+            ("place", False),
+        )
+        self.overall_ranking.opened.connect(lambda ranked: self._open_person(ranked.id))
         self.questions = RowsView(
             QUESTION_COLUMNS,
             _question_cells,
@@ -423,11 +618,19 @@ class StatsPage(QWidget):
         self.people = RowsView(
             PERSON_COLUMNS, _person_cells, PersonDelegate(), PERSON_KEYS, ("name", False)
         )
-        self.people.empty.set_text("Không có ai phù hợp", "Thử từ khóa khác hoặc bỏ bộ lọc.")
-        self.people.opened.connect(lambda person: PersonDialog(self, person).exec())
-        self.views = QStackedWidget()
-        self.views.addWidget(self.overview)
-        for view in (self.questions, self.people):
+        self.people.opened.connect(lambda person: self._open_person(person.id))
+        self.views = QStackedWidget()  # cùng thứ tự với VIEWS
+        for view in (
+            self.overview,
+            self.ranking,
+            self.questions,
+            self.overall,
+            self.overall_ranking,
+            self.people,
+        ):
+            if isinstance(view, Overview):
+                self.views.addWidget(view)
+                continue
             panel = Panel(padding=0)
             panel.body.setContentsMargins(*[SHADOW_MARGIN + 1] * 4)
             panel.body.addWidget(view)
@@ -444,20 +647,23 @@ class StatsPage(QWidget):
     def exam(self) -> Exam | None:
         return next((e for e in self._exams if e.id == self.exam_id), None)
 
-    def reset(self) -> None:
-        """Về mặc định: tổng quan của đợt đã chấm gần nhất."""
-        self.exam_id = None
+    def reset(self, exam_id: int | None = None) -> None:
+        """Về mặc định: tổng quan của đợt đã chấm gần nhất hoặc đợt được chỉ định."""
+        self.exam_id = exam_id
         self.unit_box.setCurrentIndex(0)
         self.search.clear()
-        self.questions.reset()
-        self.people.reset()
+        for view in (self.ranking, self.questions, self.overall_ranking, self.people):
+            view.reset()
         self.show_view(OVERVIEW)
-        self.overview.verticalScrollBar().setValue(0)
+        for view in (self.overview, self.overall):
+            view.verticalScrollBar().setValue(0)
 
     def on_show(self) -> None:
         self._exams = self.exams.exams()
         self._attempts = self.repo.attempts(self._exams)
         self._people = group_people(self._attempts)
+        self._marks = self.exams.thresholds()
+        self._overall_ready = False
         if self.exam is None or not self.exam.graded_count:
             graded = next((e for e in self._exams if e.graded_count), None)
             chosen = graded or (self._exams[0] if self._exams else None)
@@ -471,22 +677,57 @@ class StatsPage(QWidget):
         self._updating = False
         units = sorted({person.unit for person in self._people}, key=text_key)
         fill_filter(self.unit_box, "Tất cả đơn vị", [(unit, unit) for unit in units])
-        self._show_people()
         self._show_exam()
+        self._show_lists()
         self.show_view(self.tabs.checkedId())
 
+    def show_section(self, section: int) -> None:
+        """Mở trang đầu của một mục."""
+        self.show_view(OVERVIEW if section == ONE_EXAM else OVERALL)
+
     def show_view(self, index: int) -> None:
+        section = VIEWS[index][0]
+        self.sections.button(section).setChecked(True)
         self.tabs.button(index).setChecked(True)
+        for tab, (owner, *_) in enumerate(VIEWS):
+            self.tabs.button(tab).setVisible(owner == section)
         self.views.setCurrentIndex(index)
-        self.exam_box.setVisible(index != PEOPLE)
-        self.unit_box.setVisible(index == PEOPLE)
-        self.search.setVisible(index == PEOPLE)
-        self.export_button.setVisible(index != PEOPLE)
+        self.exam_box.setVisible(section == ONE_EXAM)
+        self.export_button.setVisible(section == ONE_EXAM)
+        self.unit_box.setVisible(index in PEOPLE_VIEWS)
+        self.search.setVisible(index in PEOPLE_VIEWS)
+        if index == OVERALL:
+            self._show_overall()
+
+    def _show_overall(self) -> None:
+        if self._overall_ready or not self._attempts:
+            return
+        self._overall_ready = True
+        results = defaultdict(list)
+        for attempt in self._attempts:
+            results[attempt.exam.id].append(attempt.result)
+        stats = []
+        for exam in self._exams:
+            if exam.graded_count:
+                stats += tally_questions(self.exams.variants(exam.id), results[exam.id])
+        self.overall.show_overall(self._people, self._marks, self._attempts, stats, self._exams)
+
+    def _open_exam(self, exam_id: int) -> None:
+        self.select_exam(exam_id)
+        self.show_view(OVERVIEW)
+
+    def _open_person(self, soldier_id: int | None) -> None:
+        person = next((p for p in self._people if p.id == soldier_id), None)
+        if person:
+            PersonDialog(self, person).exec()
+        else:
+            dialogs.toast(self, "Hồ sơ người này đã bị xóa khỏi danh sách", "info")
 
     def _exam_changed(self) -> None:
         if not self._updating:
             self.exam_id = self.exam_box.currentData()
             self._show_exam()
+            self._show_lists()
 
     def select_exam(self, exam_id: int) -> None:
         self.exam_box.setCurrentIndex(self.exam_box.findData(exam_id))
@@ -495,6 +736,8 @@ class StatsPage(QWidget):
         exam = self.exam
         graded = any(e.graded_count for e in self._exams)
         self.tools.setVisible(graded)
+        for choice in self.sections.buttons():
+            choice.setVisible(graded)
         self.export_button.setEnabled(bool(exam and exam.graded_count))
         self.content.setCurrentWidget(self.views if graded else self.empty)
         if not graded:
@@ -509,15 +752,24 @@ class StatsPage(QWidget):
         self.overview.show_exam(exam, self._attempts, self._stats, self._exams)
         self.questions.set_rows(self._stats if exam.graded_count else [])
 
-    def _show_people(self) -> None:
+    def _show_lists(self) -> None:
+        """Lọc các bảng theo người. Hạng vẫn là hạng trong cả đợt hoặc cả đơn vị."""
         unit, keyword = self.unit_box.currentData(), self.search.text()
-        self.people.set_rows(
-            [
-                p
-                for p in self._people
-                if (unit is None or p.unit == unit) and contains_words(p.full_name, keyword)
-            ]
-        )
+
+        def wanted(who) -> bool:
+            return (unit is None or who.unit == unit) and contains_words(who.full_name, keyword)
+
+        ranking = rank_exam(a for a in self._attempts if a.exam.id == self.exam_id)
+        self.ranking.set_rows([r for r in ranking if wanted(r.item.result)])
+        overall = rank_people(self._people)
+        self.overall_ranking.set_rows([r for r in overall if wanted(r.item)])
+        self.people.set_rows([p for p in self._people if wanted(p)])
+        for view, count in ((self.ranking, len(ranking)), (self.overall_ranking, len(overall))):
+            if count:
+                view.empty.set_text("Không có ai phù hợp", "Thử từ khóa khác hoặc bỏ bộ lọc.")
+            else:
+                view.empty.set_text("Chưa có bảng xếp hạng", "Chấm phiếu xong, hạng sẽ hiện ở đây.")
+        self.people.empty.set_text("Không có ai phù hợp", "Thử từ khóa khác hoặc bỏ bộ lọc.")
 
     def _go(self) -> None:
         if self.exam:

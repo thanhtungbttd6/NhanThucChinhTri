@@ -1,7 +1,8 @@
 """Chuẩn bị môi trường .venv rồi mở phần mềm từ mã nguồn.
 
 Thư viện chỉ được tải lần đầu và khi requirements.txt thay đổi.
-Thêm --chi-cai-dat để chuẩn bị mà không mở phần mềm.
+Thêm --chi-cai-dat để chuẩn bị mà không mở phần mềm, --cap-license để mở công cụ cấp key,
+--dong-goi để tạo bộ cài gửi khách.
 """
 
 import subprocess
@@ -40,7 +41,12 @@ def main() -> int:
     if "--chi-cai-dat" in sys.argv:
         print("Đã sẵn sàng.")
         return 0
-    return subprocess.run([PYTHON, ROOT / "main.py"], cwd=ROOT).returncode
+    script, arguments = ROOT / "main.py", sys.argv[1:]
+    for option, name in (("--cap-license", "license_tool.py"), ("--dong-goi", "build.py")):
+        if option in arguments:
+            arguments.remove(option)
+            script = ROOT / "tools" / name
+    return subprocess.run([PYTHON, script, *arguments], cwd=ROOT).returncode
 
 
 if __name__ == "__main__":

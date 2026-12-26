@@ -20,6 +20,7 @@ from app.ui.pages.question_dialogs import QuestionDialog, QuestionViewDialog
 from app.ui.pages.scan_dialogs import AssignDialog, ResultDialog
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog
 from app.ui.pages.soldiers import ACTIONS
+from app.ui.pages.stats import ALL_EXAMS, OVERALL_RANKING, PEOPLE, QUESTIONS, RANKING
 
 
 def shown(page):
@@ -311,13 +312,14 @@ def test_leaving_editor_asks_first(window, editor, monkeypatch):
     assert editor.info.name.text() == ""
 
 
-def run_scan(scan, paths, monkeypatch):
+def run_scan(scan, paths, monkeypatch, approve=lambda dialog: 0):
     """Nhập ảnh như người dùng, trả về nội dung bản tóm tắt cuối."""
     loop, messages = QEventLoop(), []
+    monkeypatch.setattr(ResultDialog, "exec", approve)
 
     def summary():
         original()
-        loop.quit()
+        QTimer.singleShot(0, loop.quit)  # sau khi cửa sổ duyệt đã mở và đóng
 
     original = scan._summary
     monkeypatch.setattr(scan, "_summary", summary)
@@ -337,7 +339,14 @@ def test_scan_photos(scan, monkeypatch, tmp_path):
     save(tmp_path / "2.jpg", answered_photo(exam, papers[1], "-" + "A" * 29, rng))
     (tmp_path / "3.jpg").write_bytes(b"hong")
     paths = sorted(tmp_path.glob("*.jpg"))
-    run_scan(scan, paths, monkeypatch)
+
+    def approve_first(dialog):
+        assert dialog.approving and len(dialog.results) == 2
+        dialog.confirm()
+        assert dialog.index == 1 and dialog.approved == {papers[0].id}
+
+    text = run_scan(scan, paths, monkeypatch, approve_first)
+    assert "3.jpg" in text
     assert [r.status for r in scan._all[:3]] == ["done", "review", "absent"]
     assert scan._all[0].correct == 30
     assert scan.tiles["excellent"].value == 1 and scan.tiles["review"].value == 1
@@ -348,9 +357,34 @@ def test_scan_photos(scan, monkeypatch, tmp_path):
     save(other, answered_photo(exam, papers[0], "B" * 30, rng))
     text = run_scan(scan, [paths[0], other], monkeypatch)
     assert "2 ảnh trùng" in text and scan.repo.result(papers[0].id).correct == 30
+    # Phiếu đã đọc nhưng chưa duyệt, nhập lại ảnh thì vẫn được mời duyệt.
+    asked = []
+    run_scan(scan, [paths[1]], monkeypatch, lambda d: asked.append(d.current.id))
+    assert asked == [papers[1].id]
     monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: True)
     run_scan(scan, [other], monkeypatch)
     assert scan.repo.result(papers[0].id).answers == "B" * 30
+
+
+def test_closing_an_exam_with_absent_people(window, scan, monkeypatch):
+    for result in scan._all[:3]:
+        scan.repo.save(result.id, scan.repo.key(result.id))
+    scan.reload()
+    assert not scan.exam.finished and scan.close_button.isVisible()
+    window.show_page(window.exams)
+    assert window.exams.model.index(0, 5).data() == "Đang chấm 3/12"
+    window.show_page(scan)
+    answers = iter([True, False])
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: next(answers))
+    scan.close_button.click()
+    exam_id = scan.exam_id
+    window.show_page(window.exams)
+    assert window.exams.model.index(0, 5).data() == "Đã chấm 3/12"
+    window.show_page(scan)
+    assert scan.exam is None and scan.content.currentWidget() is scan.empty
+    # Từ danh sách đợt vẫn mở lại được để chấm bổ sung.
+    window.exams.grade.emit(exam_id)
+    assert scan.exam_id == exam_id and scan.import_button.isEnabled()
 
 
 def test_sheet_without_qr_is_assigned_by_hand(scan, monkeypatch, tmp_path):
@@ -414,6 +448,13 @@ def test_sound_files_exist():
 # --- Thống kê và cài đặt ---
 
 
+def test_soldier_list_shows_average_and_grade(graded):
+    page = graded.soldiers
+    graded.show_page(page)
+    assert sorted(page.delegate.standings.values()) == [(0, "failed"), (10, "excellent")]
+    page.grab()  # vẽ được cả người có điểm và người chưa có điểm
+
+
 def test_stats_without_results_points_to_next_step(window):
     window.show_page(window.stats)
     assert window.stats.content.currentWidget() is window.stats.empty
@@ -425,17 +466,29 @@ def test_stats_without_results_points_to_next_step(window):
 def test_stats_views(stats, tmp_path, monkeypatch):
     assert stats.overview.numbers["done"].text() == "2/12"
     assert stats.overview.numbers["rate"].text() == "50%"
-    stats.show_view(1)
+    stats.show_view(QUESTIONS)
     rates = [s.rate for s in stats.questions.model.rows]
     assert len(rates) == stats.exam.question_count and rates == sorted(rates)
-    stats.show_view(2)
+    stats.show_view(RANKING)
+    first, second = stats.ranking.model.rows
+    assert (first.place, second.place) == (1, 2) and first.item.result.score == 10
+    stats.show_section(ALL_EXAMS)
+    assert stats.overall.isVisible() and not stats.exam_box.isVisible()
+    assert stats.overall.numbers["done"].text() == "2/12"
+    assert stats.overall.numbers["last"].text() == "1"
+    stats.overall.exam_chosen.emit(stats.exam_id)
+    assert stats.overview.isVisible()
+    stats.show_view(OVERALL_RANKING)
+    assert [r.place for r in stats.overall_ranking.model.rows] == [1, 2]
+    stats.show_view(PEOPLE)
     assert len(stats.people.model.rows) == 12
     stats.search.setText("khong co ai")
     assert stats.people.stack.currentWidget() is stats.people.empty
     stats.search.clear()
     for column in range(1, 8):
-        stats.people.sort_by(column)
-        stats.people.sort_by(column)
+        for view in (stats.people, stats.ranking, stats.overall_ranking):
+            view.sort_by(column)
+            view.sort_by(column)
     asked = []
     monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: asked.append(a[2]) and False)
     stats.save_report(tmp_path / "b.xlsx")

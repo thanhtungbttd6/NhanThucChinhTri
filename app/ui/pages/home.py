@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 from app import APP_NAME
 from app.ui import icons
-from app.ui.widgets import FeatureCard, SoundButton, button, label
+from app.ui.widgets import FeatureCard, SoundButton, label
 
 # khóa, tên, mô tả, hình, đã dùng được
 FEATURES = (
@@ -24,9 +24,8 @@ WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "T
 
 class HomePage(QWidget):
     open_feature = Signal(str)
-    open_demo = Signal()
 
-    def __init__(self, roster, questions, exams, demo: bool = False):
+    def __init__(self, roster, questions, exams):
         super().__init__()
         self._roster = roster
         self._questions = questions
@@ -44,8 +43,6 @@ class HomePage(QWidget):
         top.addStretch()
         self.today = label("", "muted")
         top.addWidget(self.today)
-        if not demo:
-            top.addWidget(button("Xem dữ liệu mẫu", "eye", on_click=self.open_demo.emit))
         self.sound_button = SoundButton()
         top.addWidget(self.sound_button)
         outer.addLayout(top)

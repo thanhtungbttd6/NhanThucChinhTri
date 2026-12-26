@@ -31,6 +31,8 @@ CHART_GRADES = {
     "failed": "#B3402E",
 }
 CHART_SOFT = "#F0C9B7"
+# Huy chương hạng nhất, nhì, ba: (màu icon, màu nền). Luôn kèm số hạng.
+MEDALS = (("#8A5A00", "#FBE7B4"), ("#5B6470", "#E6E9ED"), ("#9A4A28", "#F6DCCB"))
 SHADOW = "#3A3428"
 
 FONT_FAMILY = "Be Vietnam Pro"
@@ -65,7 +67,6 @@ QLabel[role="passage"] {{
     background: {ACCENT_SOFT}; border-left: 3px solid {ACCENT}; padding: 6px 10px;
 }}
 QLabel[role="option-text"] {{ padding: 6px 13px; }}
-QFrame[role="banner"] {{ background: {ACCENT_SOFT}; border-bottom: 1px solid {ACCENT}; }}
 QFrame[role="problem"] {{
     background: {WARNING_SOFT}; border: 1px solid {WARNING}; border-radius: 12px;
 }}
@@ -88,6 +89,10 @@ QPushButton[kind="primary"]:disabled {{
 QPushButton[kind="danger"] {{ background: {DANGER}; border-color: {DANGER}; color: {SURFACE}; }}
 QPushButton[kind="danger"]:hover {{ background: #9E3626; }}
 QPushButton[kind="danger"]:focus {{ border-color: {TEXT}; }}
+QPushButton[kind="corner"] {{
+    background: transparent; border: none; border-radius: 6px; padding: 0; min-height: 0;
+}}
+QPushButton[kind="corner"]:hover {{ background: {ACCENT_SOFT}; }}
 QPushButton[kind="icon"] {{ padding: 0; min-width: 40px; max-width: 40px; }}
 QPushButton[kind="hero"] {{
     background: {ACCENT}; border-color: {ACCENT}; border-radius: 16px;

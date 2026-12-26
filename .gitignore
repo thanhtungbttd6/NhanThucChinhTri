@@ -7,6 +7,12 @@ __pycache__/
 build/
 dist/
 
+# License: khóa bí mật và key đã cấp không bao giờ đưa lên GitHub
+khoa-bi-mat*
+da-cap.csv
+*.key
+/app/license_public.py
+
 # Dữ liệu thật: không bao giờ đưa lên GitHub
 /data/
 *.db

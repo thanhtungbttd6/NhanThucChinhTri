@@ -60,6 +60,12 @@ class Exam:
     participant_count: int
     graded_count: int = 0
     thresholds: Thresholds = Thresholds()
+    closed: bool = False  # cán bộ đã kết thúc chấm, người chưa nộp tính là vắng
+
+    @property
+    def finished(self) -> bool:
+        """Đã chấm xong: đủ phiếu của mọi người, hoặc cán bộ đã kết thúc chấm."""
+        return self.closed or 0 < self.participant_count <= self.graded_count
 
 
 @dataclass(frozen=True)

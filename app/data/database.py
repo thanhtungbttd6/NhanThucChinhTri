@@ -133,6 +133,7 @@ MIGRATIONS = (
     );
     ALTER TABLE soldiers ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
     """,
+    "ALTER TABLE exams ADD COLUMN closed INTEGER NOT NULL DEFAULT 0 CHECK (closed IN (0, 1))",
 )
 BACKUPS_KEPT = 10
 

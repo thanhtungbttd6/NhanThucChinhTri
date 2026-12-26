@@ -1,12 +1,11 @@
 """Cửa sổ chính và chuyển trang."""
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QFrame,
     QGraphicsOpacityEffect,
-    QHBoxLayout,
     QLabel,
+    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -30,11 +29,11 @@ from app.ui.pages.settings import SettingsPage
 from app.ui.pages.soldiers import SoldiersPage
 from app.ui.pages.stats import StatsPage
 from app.ui.pages.welcome import WelcomePage
-from app.ui.widgets import PageHeader, button, label
+from app.ui.widgets import PageHeader, button
 
 
 class MainWindow(QWidget):
-    """`demo` là đang xem dữ liệu mẫu: có dải nhắc phía trên và nút về dữ liệu thật."""
+    """`demo` là đang xem dữ liệu mẫu, nút nhỏ ở góc trên bên phải dùng để chuyển dữ liệu."""
 
     switch_data = Signal(bool, bool)  # (mở dữ liệu mẫu, tạo lại từ đầu)
 
@@ -53,13 +52,13 @@ class MainWindow(QWidget):
         self.welcome = WelcomePage()
         questions = QuestionRepository(database)
         exams = ExamRepository(database)
-        self.home = HomePage(roster, questions, exams, demo)
-        self.soldiers = SoldiersPage(roster)
+        results = ResultRepository(database)
+        self.home = HomePage(roster, questions, exams)
+        self.soldiers = SoldiersPage(roster, exams, results)
         self.questions = QuestionsPage(questions)
         self.pdf = PdfPage(questions)
         self.exams = ExamsPage(exams)
         self.exam_editor = ExamEditorPage(database, exams, questions, roster)
-        results = ResultRepository(database)
         self.scan = ScanPage(exams, results)
         self.stats = StatsPage(exams, results)
         self.settings = SettingsPage(database, exams, lambda: self.scan.busy, demo)
@@ -75,15 +74,12 @@ class MainWindow(QWidget):
         self.stack = QStackedWidget()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        if demo:
-            layout.addWidget(self._demo_bar())
         layout.addWidget(self.stack)
         for page in (self.welcome, self.home, *self._features.values(), self.exam_editor):
             self.stack.addWidget(page)
 
         self.welcome.start.connect(lambda: self.show_page(self.home))
         self.home.open_feature.connect(self.open_feature)
-        self.home.open_demo.connect(lambda: self._switch(True))
         self.settings.open_demo.connect(lambda fresh: self._switch(True, fresh))
         self.home.sound_button.toggled_sound.connect(
             lambda on: self.db.set_setting("sound", "1" if on else "0")
@@ -93,6 +89,7 @@ class MainWindow(QWidget):
         self.exams.create.connect(lambda: self.show_page(self.exam_editor))
         self.exams.grade.connect(self._grade_exam)
         self.scan.open_exams.connect(lambda: self.show_page(self.exams))
+        self.scan.open_stats.connect(lambda exam_id: self.show_page(self.stats, exam_id=exam_id))
         self.stats.open_scan.connect(self._grade_exam)
         self.stats.open_exams.connect(lambda: self.show_page(self.exams))
         self.settings.restored.connect(self.exam_editor.discard)
@@ -101,29 +98,27 @@ class MainWindow(QWidget):
         self.exam_editor.open_questions.connect(lambda: self._visit(self.questions))
         self.exam_editor.open_soldiers.connect(lambda: self._visit(self.soldiers))
         self.pdf.open_questions.connect(self._open_bank)
+        self.data_switch = self._data_switch(demo)
         self._visiting = False  # đang ghé trang khác giữa lúc tạo đợt
         self._closing = False
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, self._escape)
         self.welcome.on_show()
 
-    def _demo_bar(self) -> QFrame:
-        bar = QFrame()
-        bar.setProperty("role", "banner")
-        row = QHBoxLayout(bar)
-        row.setContentsMargins(20, 5, 20, 5)
-        row.setSpacing(10)
-        mark = QLabel()
-        mark.setPixmap(icons.pixmap("info", theme.ACCENT_DARK, 18))
-        row.addWidget(mark)
-        row.addWidget(label("Đang xem dữ liệu mẫu", "label"))
-        row.addWidget(
-            label("Tên người và điểm đều là giả, không lẫn vào dữ liệu của bạn.", "muted")
-        )
-        row.addStretch()
-        row.addWidget(
-            button("Về dữ liệu của tôi", "arrow-left", on_click=lambda: self._switch(False))
-        )
-        return bar
+    def _data_switch(self, demo: bool) -> QPushButton:
+        """Nút nhỏ ở góc trên bên phải để chuyển dữ liệu, không chiếm chỗ của trang."""
+        tip = "Về dữ liệu của tôi" if demo else "Xem dữ liệu mẫu"
+        switch = button("", "", "corner", lambda: self._switch(not demo), f"{tip} (Ctrl+D)")
+        switch.setIcon(icons.icon("database", theme.ACCENT_DARK if demo else theme.TEXT_MUTED))
+        switch.setIconSize(QSize(14, 14))
+        switch.setFixedSize(24, 24)
+        switch.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        switch.setParent(self)
+        QShortcut(QKeySequence("Ctrl+D"), self, switch.click)
+        return switch
+
+    def resizeEvent(self, event) -> None:
+        self.data_switch.move(self.width() - self.data_switch.width(), 0)
+        super().resizeEvent(event)
 
     def _switch(self, demo: bool, fresh: bool = False) -> None:
         if self.scan.busy:

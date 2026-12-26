@@ -37,7 +37,7 @@ class ExamRepository:
         rows = self.db.query(
             """
             SELECT e.id, e.uid, e.name, e.unit, e.exam_date, e.minutes, e.question_count,
-                   e.thresholds,
+                   e.thresholds, e.closed,
                    (SELECT COUNT(*) FROM exam_variants v WHERE v.exam_id = e.id) AS variant_count,
                    (SELECT COUNT(*) FROM exam_papers p WHERE p.exam_id = e.id) AS participant_count,
                    (SELECT COUNT(*) FROM exam_papers p JOIN results r ON r.paper_id = p.id
@@ -51,6 +51,7 @@ class ExamRepository:
                     **row,
                     "exam_date": date.fromisoformat(row["exam_date"]),
                     "thresholds": Thresholds.parse(row["thresholds"]),
+                    "closed": bool(row["closed"]),
                 }
             )
             for row in rows
@@ -181,6 +182,11 @@ class ExamRepository:
             raise ValueError("Chưa đặt tên đợt kiểm tra.")
         with self.db.transaction() as db:
             db.execute("UPDATE exams SET name = ? WHERE id = ?", (name, exam_id))
+
+    def close(self, exam_id: int) -> None:
+        """Kết thúc chấm: người chưa nộp phiếu tính là vắng."""
+        with self.db.transaction() as db:
+            db.execute("UPDATE exams SET closed = 1 WHERE id = ?", (exam_id,))
 
     def delete(self, exam_ids: Sequence[int]) -> None:
         papers = [paper.id for exam_id in exam_ids for paper in self.papers(exam_id)]

@@ -8,6 +8,7 @@ from logging.handlers import RotatingFileHandler
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from app import APP_ID, APP_NAME, __version__
+from app.activation import ensure_activated
 from app.paths import data_dir
 from app.ui import dialogs, sound, theme
 from app.ui.session import Session
@@ -37,6 +38,8 @@ def main() -> int:
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
     theme.apply(app)
+    if not ensure_activated(folder):
+        return 0
 
     try:
         session = Session(folder)

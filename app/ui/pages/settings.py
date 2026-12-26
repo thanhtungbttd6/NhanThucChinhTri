@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from app.core.grading import EXCELLENT, FAILED, GOOD, GRADES, PASSED, Thresholds, format_score
 from app.data.backup import restore_backup, save_backup
 from app.data.database import Database
+from app.demo import FILES
 from app.ui import dialogs, icons, sound, theme
 from app.ui.forms import documents
 from app.ui.pages.scan_dialogs import GRADE_STYLES
@@ -208,12 +209,16 @@ class SettingsPage(QWidget):
         panel = self._panel(
             "layers",
             "Dữ liệu mẫu",
-            "50 chiến sĩ giả, 300 câu hỏi mẫu và 4 đợt kiểm tra đã chấm để xem thử các chức năng. "
+            "40 chiến sĩ giả, 300 câu hỏi mẫu đã duyệt, 4 đợt đã chấm, 1 đợt chờ chấm có sẵn ảnh. "
             "Dữ liệu mẫu nằm riêng, không đụng đến dữ liệu của bạn.",
         )
         row = QHBoxLayout()
         text, icon = ("Tạo lại dữ liệu mẫu", "rotate-ccw") if demo else ("Xem dữ liệu mẫu", "eye")
         row.addWidget(button(text, icon, on_click=lambda: self.open_demo.emit(demo)))
+        if demo:
+            row.addWidget(
+                button("Mở đề, phiếu và ảnh mẫu", "folder-open", on_click=self._open_samples)
+            )
         row.addStretch()
         panel.body.addLayout(row)
         return panel
@@ -319,6 +324,9 @@ class SettingsPage(QWidget):
         else:
             text = f"Chưa sao lưu ra tệp lần nào. {text}"
         self.backup_note.setText(text)
+
+    def _open_samples(self) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.db.path.parent / FILES)))
 
     def _open_folder(self) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.db.path.parent)))

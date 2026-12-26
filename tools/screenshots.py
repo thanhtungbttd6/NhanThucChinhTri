@@ -26,13 +26,14 @@ from app.core.grading import read_marks  # noqa: E402
 from app.core.questions import APPROVED  # noqa: E402
 from app.core.roster import SoldierInput  # noqa: E402
 from app.data.database import Database  # noqa: E402
-from app.demo import create_demo, people  # noqa: E402
+from app.demo import FILES, create_demo, people  # noqa: E402
 from app.demo.lecture import write_pdf as write_lecture  # noqa: E402
 from app.demo.photos import answered_photo  # noqa: E402
 from app.importers.lecture_file import read_lecture  # noqa: E402
 from app.importers.question_excel import QuestionRow, sample_questions  # noqa: E402
-from app.sheet.reader import read_sheet  # noqa: E402
+from app.sheet.reader import load_pages, read_sheet  # noqa: E402
 from app.ui import dialogs, sound, theme  # noqa: E402
+from app.ui.activation import ActivationWindow  # noqa: E402
 from app.ui.pages.exam_dialogs import ExamViewDialog, ExportDialog  # noqa: E402
 from app.ui.pages.pdf import DraftDialog, PageDialog, PassageDialog  # noqa: E402
 from app.ui.pages.question_dialogs import (  # noqa: E402
@@ -43,6 +44,13 @@ from app.ui.pages.question_dialogs import (  # noqa: E402
 )
 from app.ui.pages.scan_dialogs import AssignDialog, ResultDialog  # noqa: E402
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog  # noqa: E402
+from app.ui.pages.stats import (  # noqa: E402
+    OVERALL,
+    OVERALL_RANKING,
+    PEOPLE,
+    QUESTIONS,
+    RANKING,
+)
 from app.ui.pages.stats_dialogs import PersonDialog, QuestionStatDialog  # noqa: E402
 from app.ui.session import DemoDialog  # noqa: E402
 from app.ui.window import MainWindow  # noqa: E402
@@ -235,9 +243,9 @@ shot("50-thong-ke")
 page.select_exam(page._exams[-1].id)
 page.overview.verticalScrollBar().setValue(10_000)
 shot("51-thong-ke-cuoi-trang")
-page.show_view(1)
+page.show_view(QUESTIONS)
 shot("52-cau-hay-sai")
-page.show_view(2)
+page.show_view(PEOPLE)
 shot("53-tung-nguoi")
 dialog_shot("54-lich-su", PersonDialog(page, page.people.model.rows[0]))
 dialog_shot("55-lua-chon", QuestionStatDialog(page, page.questions.model.rows[0]))
@@ -279,8 +287,40 @@ for number, page in enumerate(
 window.settings.findChild(QScrollArea).verticalScrollBar().setValue(10_000)
 shot("87-mau-cai-dat-cuoi")
 window.show_page(window.stats)
-window.stats.show_view(2)
+window.stats.show_view(PEOPLE)
 dialog_shot("88-mau-lich-su", PersonDialog(window.stats, window.stats.people.model.rows[0]))
+for name, view in (
+    ("95-xep-hang", RANKING),
+    ("96-tong-quan-chung", OVERALL),
+    ("98-xep-hang-chung", OVERALL_RANKING),
+):
+    window.stats.show_view(view)
+    shot(name)
+window.stats.show_view(OVERALL)
+window.stats.overall.verticalScrollBar().setValue(10_000)
+shot("97-tong-quan-chung-cuoi")
+
+page = window.scan
+window.show_page(page)
+for path in sorted((demo / FILES).rglob("Phiếu 0*")):
+    (image,) = load_pages(path)
+    scan = read_sheet(image)
+    _, owner = page.repo.find(scan.code)
+    marks = read_marks(scan.fill[: page.exam.question_count])
+    page.repo.save(owner.id, marks.answers, marks.doubts, False, scan.jpeg())
+page.reload()
+shot("99-cho-duyet")
+approval = ResultDialog(page, page.repo, page.exam, page._all, 0, approving=True)
+approval.show()
+approval.confirm()
+approval.confirm()
+dialog_shot("100-duyet-phieu", approval)
+activation = ActivationWindow("4C4C4544-0051-3510-8052-B4C04F4A3732", lambda key: False, None)
+activation.resize(int(width), int(height))
+activation.show()
+activation.key.setPlainText("ABCDEF-GHIJKL")
+activation.activate()
+shot("101-kich-hoat", activation)
 page = window.pdf
 window.show_page(page)
 page.show_lecture(read_lecture(ROOT / "samples" / "bai-giang-gia.doc"))

@@ -13,23 +13,30 @@ from app.ui.widgets import SHADOW_MARGIN, PageHeader, Panel, button, label
 
 COLUMNS = (
     ("STT", None, 56),
-    ("Tên đợt", "name", 300),
-    ("Ngày kiểm tra", "date", 140),
-    ("Người dự", "people", 116),
-    ("Số câu", "questions", 100),
-    ("Đã chấm", "graded", 112),
-    ("Mã đề", "variants", 100),
+    ("Tên đợt", "name", 280),
+    ("Ngày kiểm tra", "date", 128),
+    ("Người dự", "people", 104),
+    ("Số câu", "questions", 90),
+    ("Chấm phiếu", "graded", 184),
+    ("Mã đề", "variants", 88),
     ("Thao tác", None, 218),
 )
-NAME, VARIANTS = 1, 6
+NAME, GRADED, VARIANTS = 1, 5, 6
 SORT_KEYS = {
     "name": lambda e: text_key(e.name),
     "date": lambda e: (e.exam_date, e.id),
     "people": lambda e: e.participant_count,
     "questions": lambda e: e.question_count,
-    "graded": lambda e: e.graded_count,
+    "graded": lambda e: (e.finished, e.graded_count / e.participant_count),
     "variants": lambda e: e.variant_count,
 }
+
+# chưa chấm, đang chấm, đã chấm xong: (icon, màu chữ, màu nền)
+_GRADING_STYLES = (
+    ("x", theme.DANGER, theme.DANGER_SOFT),
+    ("pencil", theme.WARNING, theme.WARNING_SOFT),
+    ("check", theme.MOSS, theme.MOSS_SOFT),
+)
 
 
 class ExamDelegate(RowDelegate):
@@ -50,8 +57,19 @@ class ExamDelegate(RowDelegate):
             painter.setFont(font)
         if index.column() == VARIANTS:
             paint_pill(painter, area, index.data(), theme.MOSS, theme.MOSS_SOFT)
+        elif index.column() == GRADED:
+            icon, color, background = _GRADING_STYLES[bool(exam.graded_count) + exam.finished]
+            paint_pill(painter, area, index.data(), color, background, icon)
         else:
             paint_text(painter, area, index.data())
+
+
+def _grading_text(exam: Exam) -> str:
+    if exam.finished:
+        return f"Đã chấm {exam.graded_count}/{exam.participant_count}"
+    if exam.graded_count:
+        return f"Đang chấm {exam.graded_count}/{exam.participant_count}"
+    return "Chưa chấm"
 
 
 def _cells(row: int, exam: Exam) -> tuple[str, ...]:
@@ -61,7 +79,7 @@ def _cells(row: int, exam: Exam) -> tuple[str, ...]:
         f"{exam.exam_date:%d/%m/%Y}",
         f"{exam.participant_count} người",
         f"{exam.question_count} câu",
-        f"{exam.graded_count}/{exam.participant_count}",
+        _grading_text(exam),
         f"{exam.variant_count} mã",
         "",
     )

@@ -32,8 +32,9 @@ from app.core.grading import (
     grade_counts,
     read_marks,
 )
-from app.core.statistics import format_percent
+from app.core.statistics import format_percent, summarize
 from app.core.vietnamese import contains_words, name_key, text_key
+from app.demo import PHOTOS
 from app.sheet import layout as sl
 from app.sheet.reader import SheetScan, load_pages, read_sheet
 from app.ui import dialogs, icons, theme
@@ -46,13 +47,13 @@ SUFFIXES = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff", ".pdf", "
 
 COLUMNS = (
     ("STT", None, 56),
-    ("Họ và tên", "name", 220),
+    ("Họ và tên", "name", 200),
     ("Đơn vị", "unit", 132),
     ("Mã đề", "code", 84),
     ("Đúng", "correct", 84),
     ("Điểm", "score", 86),
     ("Xếp loại", "grade", 140),
-    ("Trạng thái", "status", 150),
+    ("Trạng thái", "status", 216),
     ("Thao tác", None, 110),
 )
 NAME, SCORE, GRADE, STATUS = 1, 5, 6, 7
@@ -183,6 +184,7 @@ class ResultDelegate(RowDelegate):
 class ScanPage(QWidget):
     back = Signal()
     open_exams = Signal()
+    open_stats = Signal(int)
 
     def __init__(self, exams, results):
         super().__init__()
@@ -195,6 +197,7 @@ class ScanPage(QWidget):
         self._sort = ("number", False)
         self._job: ScanJob | None = None
         self._updating = False
+        self._leaving = False
         self.setAcceptDrops(True)
 
         outer = QVBoxLayout(self)
@@ -202,7 +205,7 @@ class ScanPage(QWidget):
         outer.setSpacing(0)
         self.import_button = button("Chọn ảnh phiếu", "images", "primary", self.pick)
         header = PageHeader(
-            "Chấm phiếu", "Chọn ảnh hoặc kéo thả ảnh vào đây để chấm", self.import_button
+            "Chấm phiếu", "Chọn hoặc kéo thả ảnh JPG, PNG vào đây để chấm", self.import_button
         )
         header.back.connect(self.back)
         outer.addWidget(header)
@@ -277,8 +280,11 @@ class ScanPage(QWidget):
         self.stop_button = button("Dừng", "x", on_click=self._stop)
         self.stop_button.hide()
         foot.addWidget(self.stop_button)
-        self.review_button = button("Xem lại", "eye", on_click=self.review)
+        self.review_button = button("Duyệt", "user-check", "primary", self.review)
         foot.addWidget(self.review_button)
+        self.close_button = button("Kết thúc chấm", "check", on_click=self.close_exam)
+        self.close_button.setToolTip("Người chưa nộp phiếu được tính là vắng")
+        foot.addWidget(self.close_button)
         panel.body.addWidget(foot_widget)
         QShortcut(QKeySequence.StandardKey.Find, self, self.search.setFocus)
         for key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -296,7 +302,7 @@ class ScanPage(QWidget):
         return next((e for e in self._exams if e.id == self.exam_id), None)
 
     def reset(self, exam_id: int | None = None) -> None:
-        """Về mặc định: đợt mới nhất hoặc đợt được chỉ định, không lọc."""
+        """Về mặc định: đợt chưa chấm mới nhất hoặc đợt được chỉ định, không lọc."""
         self.exam_id = exam_id
         self._filter = None
         self._sort = ("number", False)
@@ -314,8 +320,10 @@ class ScanPage(QWidget):
                 return False
             if self._job:  # có thể đã đọc xong trong lúc hỏi
                 self._stop()
+            self._leaving = True
             while self._job:
                 QApplication.processEvents(QEventLoop.ProcessEventsFlag.WaitForMoreEvents)
+            self._leaving = False
         return True
 
     def on_show(self) -> None:
@@ -323,7 +331,10 @@ class ScanPage(QWidget):
         self.table.setFocus()
 
     def reload(self, focus_id: int | None = None) -> None:
-        self._exams = self.exams.exams()
+        every = self.exams.exams()
+        self._any_exam = bool(every)
+        # Chỉ hiện đợt chưa chấm xong, trừ khi cán bộ mở đúng một đợt từ danh sách đợt.
+        self._exams = [e for e in every if not e.finished or e.id == self.exam_id]
         if self.exam is None:
             self.exam_id = self._exams[0].id if self._exams else None
         self._updating = True
@@ -353,7 +364,7 @@ class ScanPage(QWidget):
             )
         status = RESULT_STATUSES[r.status]
         if r.status == REVIEW:
-            status = f"Xem lại {len(r.doubts)} câu"
+            status = f"Chờ duyệt, ngờ {len(r.doubts)} câu" if r.doubts else status
         return (str(row + 1), r.full_name, r.unit, r.code, *marks, status, "")
 
     def _matches(self, result: Result) -> bool:
@@ -384,11 +395,22 @@ class ScanPage(QWidget):
         self.exams_button.setVisible(not has_exam)
         if has_exam:
             self.empty.set_text("Không có ai phù hợp", "Thử từ khóa khác hoặc bỏ bộ lọc.")
+        elif self._any_exam:
+            self.empty.set_text(
+                "Các đợt đều đã chấm xong", "Muốn xem hoặc sửa phiếu cũ, mở từ danh sách đợt."
+            )
         else:
             self.empty.set_text("Chưa có đợt kiểm tra", "Tạo đợt và in phiếu trước khi chấm.")
         self.content.setCurrentWidget(self.table if rows else self.empty)
         self.review_button.setVisible(counts[REVIEW] > 0 and not self._job)
-        self.review_button.setText(f"Xem lại {counts[REVIEW]} phiếu")
+        self.review_button.setText(f"Duyệt {counts[REVIEW]} phiếu")
+        self.close_button.setVisible(
+            has_exam
+            and not self._job
+            and not self.exam.finished
+            and not counts[REVIEW]
+            and counts[DONE] > 0
+        )
         if not self._job:
             done = counts[DONE]
             passed = done - counts["failed"]
@@ -428,15 +450,47 @@ class ScanPage(QWidget):
         self._open(self.model.rows, row)
 
     def review(self) -> None:
+        """Mở cửa sổ duyệt lần lượt từng chiến sĩ đang chờ duyệt."""
         rows = [r for r in self._all if r.status == REVIEW]
         if rows:
-            self._open(rows, 0)
+            self._open(rows, 0, approving=True)
 
-    def _open(self, results: list[Result], index: int) -> None:
-        dialog = ResultDialog(self, self.repo, self.exam, results, index)
+    def _open(self, results: list[Result], index: int, approving: bool = False) -> None:
+        was_finished = self.exam.finished
+        dialog = ResultDialog(self, self.repo, self.exam, results, index, approving)
         dialog.exec()
-        if dialog.changed:
-            self.reload(dialog.current.id)
+        if not dialog.changed:
+            return
+        self.reload(dialog.current.id)
+        if self.exam.finished and not was_finished:
+            self._announce_finished()
+        elif approving:
+            dialogs.toast(self, f"Đã duyệt {len(dialog.approved)} phiếu")
+
+    def close_exam(self) -> None:
+        absent = [r.full_name for r in self._all if r.status == ABSENT]
+        names = ", ".join(absent[:3])
+        if len(absent) > 3:
+            names += f" và {len(absent) - 3} người khác"
+        text = (
+            f"Còn {len(absent)} người chưa nộp phiếu: {names}. Những người này được tính là vắng. "
+            "Vẫn chấm bổ sung được từ danh sách đợt."
+        )
+        if dialogs.confirm(self, "question", "Kết thúc chấm đợt này?", text, "Kết thúc chấm"):
+            self.exams.close(self.exam_id)
+            self.reload()
+            self._announce_finished()
+
+    def _announce_finished(self) -> None:
+        total = summarize(self._all, self.exam.thresholds)
+        text = (
+            f"{self.exam.name}\n{total.done} người đã chấm, điểm trung bình "
+            f"{format_score(total.average)}, tỷ lệ đạt {format_percent(total.pass_rate)}."
+        )
+        if dialogs.confirm(
+            self, "success", "Đã chấm xong cả đợt", text, "Xem thống kê", "Ở lại trang này"
+        ):
+            self.open_stats.emit(self.exam_id)
 
     def delete(self, row: int) -> None:
         result = self.model.rows[row]
@@ -465,7 +519,7 @@ class ScanPage(QWidget):
         self.start(paths)
 
     def pick(self) -> None:
-        pictures = open_folder(QStandardPaths.StandardLocation.PicturesLocation)
+        pictures = open_folder(QStandardPaths.StandardLocation.PicturesLocation, PHOTOS)
         pattern = " ".join(f"*{suffix}" for suffix in SUFFIXES)
         names, _ = QFileDialog.getOpenFileNames(
             self, "Chọn ảnh phiếu trả lời", pictures, f"Ảnh hoặc PDF ({pattern})"
@@ -476,7 +530,7 @@ class ScanPage(QWidget):
         if not paths or self._job:
             return
         self._saved: Counter[int] = Counter()  # số phiếu ghi được theo từng đợt
-        self._review = self._same = 0
+        self._same = 0
         self._failed: list[str] = []
         self._pending: list[tuple[SheetPhoto, tuple[int, Result] | None]] = []
         self._job = ScanJob(self, paths)
@@ -515,7 +569,7 @@ class ScanPage(QWidget):
             self._job.wait()
 
     def _take(self, photo: SheetPhoto) -> None:
-        """Ghi ngay phiếu rõ ràng. Phiếu trùng hoặc không có QR để hỏi sau khi đọc hết ảnh."""
+        """Ghi ngay để không mất bài, chờ cán bộ duyệt. Phiếu trùng hoặc không có QR hỏi sau."""
         if photo.error:
             self._failed.append(f"{photo.name}: {photo.error}")
             return
@@ -535,16 +589,22 @@ class ScanPage(QWidget):
         marks = read_marks(photo.scan.fill[: result.question_count])
         if result.status != ABSENT:
             if result.answers == marks.answers:
-                self._same += 1
+                self._keep(exam_id, result)
             else:
                 self._pending.append((photo, (exam_id, result)))
             return
         self._save(photo, exam_id, result.id, marks)
 
     def _save(self, photo: SheetPhoto, exam_id: int, paper_id: int, marks: Marks) -> None:
-        self.repo.save(paper_id, marks.answers, marks.doubts, not marks.doubts, photo.jpeg)
+        self.repo.save(paper_id, marks.answers, marks.doubts, False, photo.jpeg)
         self._saved[exam_id] += 1
-        self._review += bool(marks.doubts)
+
+    def _keep(self, exam_id: int, result: Result) -> None:
+        """Ảnh trùng phiếu đã có. Phiếu đó chưa duyệt thì vẫn đưa vào lượt duyệt này."""
+        if result.status == REVIEW:
+            self._saved[exam_id] += 1
+        else:
+            self._same += 1
 
     def _finish(self) -> None:
         self._job = None
@@ -560,6 +620,13 @@ class ScanPage(QWidget):
             self._filter = None
         self.reload()
         self._summary()
+        for exam_id, _ in self._saved.most_common():
+            if self._leaving or not self.isVisible():
+                break  # các phiếu đã ghi nằm ở trạng thái chờ duyệt
+            if exam_id != self.exam_id:
+                self.exam_id = exam_id
+                self.reload()
+            self.review()
 
     def _ask_owner(self, photo: SheetPhoto) -> None:
         results = self.repo.results(self.exam_id)
@@ -573,7 +640,7 @@ class ScanPage(QWidget):
         result = self.repo.result(result.id)
         marks = read_marks(photo.scan.fill[: result.question_count])
         if result.answers == marks.answers:
-            self._same += 1
+            self._keep(exam_id, result)
             return
         text = (
             f"{result.full_name} đã có kết quả {result.correct}/{result.question_count} câu đúng. "
@@ -584,26 +651,21 @@ class ScanPage(QWidget):
         ):
             self._save(photo, exam_id, result.id, marks)
         else:
-            self._same += 1
+            self._keep(exam_id, result)
 
     def _summary(self) -> None:
-        saved = sum(self._saved.values())
-        parts = [f"Đã chấm {saved} phiếu."]
-        if self._review:
-            parts.append(f"{self._review} phiếu có câu cần nhìn lại trước khi tính vào kết quả.")
+        """Báo những ảnh không dùng được. Ảnh đọc tốt thì vào thẳng cửa sổ duyệt."""
+        if not self._failed and not self._same:
+            return
+        parts = []
+        if self._saved:
+            parts.append(f"Đã đọc {sum(self._saved.values())} phiếu, mời duyệt từng người.")
         if self._same:
-            parts.append(f"{self._same} ảnh trùng, giữ kết quả cũ.")
+            parts.append(f"{self._same} ảnh trùng phiếu đã duyệt, giữ kết quả cũ.")
         if self._failed:
             shown = self._failed[:5]
             parts.append(f"{len(self._failed)} ảnh chưa dùng được:")
             parts += shown
             if len(self._failed) > len(shown):
                 parts.append(f"và {len(self._failed) - len(shown)} ảnh khác.")
-        text = "\n".join(parts)
-        if self._review and dialogs.confirm(
-            self, "warning", "Đã đọc xong ảnh", text, "Xem lại ngay", "Để sau"
-        ):
-            self.review()
-        elif not self._review:
-            kind = "success" if saved and not self._failed else "warning"
-            dialogs.inform(self, kind, "Đã đọc xong ảnh", text)
+        dialogs.inform(self, "warning", "Đã đọc xong ảnh", "\n".join(parts))

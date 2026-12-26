@@ -1,7 +1,12 @@
-# Đóng gói: pyinstaller --noconfirm nhanthuc.spec
+# Đóng gói bằng dong-goi.bat (tools/build.py), tệp này không chạy riêng.
+from pathlib import Path
+
+if not Path("app/license_public.py").exists():
+    raise SystemExit("Chưa có khóa công khai của license. Hãy chạy dong-goi.bat.")
 a = Analysis(
     ["main.py"],
-    datas=[("assets", "assets")],
+    datas=[("assets", "assets"), ("build/du-lieu-mau", "du-lieu-mau")],
+    hiddenimports=["app.license_public"],
     excludes=["tkinter", "pytest", "PIL"],
 )
 pyz = PYZ(a.pure)

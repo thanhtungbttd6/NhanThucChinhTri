@@ -12,6 +12,7 @@ from app.core.grading import (
     BLANK,
     DONE,
     FAILED,
+    GRADES,
     MULTIPLE,
     REVIEW,
     Result,
@@ -193,3 +194,63 @@ def group_people(attempts: Iterable[Attempt]) -> list[Person]:
         for key, group in groups.items()
     ]
     return sorted(people, key=lambda p: name_key(p.full_name))
+
+
+def summarize_people(people: Iterable[Person], thresholds: Thresholds) -> Summary:
+    """Mức độ nhận thức chung: mỗi người một mức theo điểm trung bình các đợt đã thi."""
+    averages = [person.average for person in people]
+    scores = [average for average in averages if average is not None]
+    grades = Counter(thresholds.grade(score) for score in scores)
+    return Summary(
+        len(averages),
+        len(averages) - len(scores),
+        0,
+        {grade: grades[grade] for grade in GRADES},
+        sum(scores, Fraction()) / len(scores) if scores else None,
+    )
+
+
+def summarize_people_units(
+    people: Iterable[Person], thresholds: Thresholds
+) -> list[tuple[str, Summary]]:
+    groups = defaultdict(list)
+    for person in people:
+        groups[person.unit].append(person)
+    return [
+        (unit, summarize_people(groups[unit], thresholds)) for unit in sorted(groups, key=text_key)
+    ]
+
+
+# --- Xếp hạng ---
+
+
+@dataclass(frozen=True)
+class Ranked[T: (Attempt, Person)]:
+    place: int
+    item: T
+
+    @property
+    def id(self) -> int:
+        return self.item.id
+
+
+def _rank[T: (Attempt, Person)](items: Iterable[T], score, name) -> list[Ranked[T]]:
+    """Điểm cao xếp trước. Bằng điểm thì cùng hạng, người sau bỏ qua số hạng: 1, 2, 2, 4."""
+    ordered = sorted(items, key=lambda item: (-score(item), name(item)))
+    ranked: list[Ranked[T]] = []
+    for position, item in enumerate(ordered, start=1):
+        same = ranked and score(ranked[-1].item) == score(item)
+        ranked.append(Ranked(ranked[-1].place if same else position, item))
+    return ranked
+
+
+def rank_exam(attempts: Iterable[Attempt]) -> list[Ranked[Attempt]]:
+    """Xếp hạng một đợt, chỉ tính phiếu đã duyệt."""
+    done = [a for a in attempts if a.result.status == DONE]
+    return _rank(done, lambda a: a.result.score, lambda a: name_key(a.result.full_name))
+
+
+def rank_people(people: Iterable[Person]) -> list[Ranked[Person]]:
+    """Xếp hạng chung theo điểm trung bình các đợt đã thi."""
+    done = [p for p in people if p.done]
+    return _rank(done, lambda p: p.average, lambda p: name_key(p.full_name))

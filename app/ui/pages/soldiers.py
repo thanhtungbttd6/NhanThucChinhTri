@@ -1,6 +1,8 @@
 """Danh sách chiến sĩ: tìm, lọc, sắp xếp, thêm, sửa, xóa, nhập Excel."""
 
-from PySide6.QtCore import QRect, Qt, Signal
+from fractions import Fraction
+
+from PySide6.QtCore import QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
@@ -11,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.core.grading import EXCELLENT, GRADES, format_score
 from app.core.roster import (
     Soldier,
     SoldierFilter,
@@ -19,8 +22,10 @@ from app.core.roster import (
     rank_key,
     sort_soldiers,
 )
+from app.core.statistics import group_people
 from app.ui import dialogs, icons, theme
 from app.ui.forms import fill_filter
+from app.ui.pages.scan_dialogs import GRADE_STYLES
 from app.ui.pages.soldier_dialogs import ImportDialog, SoldierDialog, SubUnitsDialog
 from app.ui.table import EmptyState, RowDelegate, RowModel, RowTable, paint_pill, paint_text
 from app.ui.widgets import SHADOW_MARGIN, PageHeader, Panel, button, label
@@ -28,12 +33,12 @@ from app.ui.widgets import SHADOW_MARGIN, PageHeader, Panel, button, label
 # (tiêu đề, khóa sắp xếp, độ rộng)
 COLUMNS = (
     ("STT", None, 56),
-    ("Họ và tên", "full_name", 240),
-    ("Cấp bậc", "rank", 130),
-    ("Chức vụ", "position", 150),
-    ("Đơn vị", "sub_unit", 130),
-    ("Tiểu đội", "squad", 130),
-    ("Quê quán", "hometown", 200),
+    ("Họ và tên", "full_name", 268),
+    ("Cấp bậc", "rank", 116),
+    ("Chức vụ", "position", 140),
+    ("Đơn vị", "sub_unit", 118),
+    ("Tiểu đội", "squad", 108),
+    ("Quê quán", "hometown", 180),
     ("Thao tác", None, 104),
 )
 NAME, RANK, ACTIONS = 1, 2, 7
@@ -41,9 +46,14 @@ STRETCH = 6
 
 
 class SoldierDelegate(RowDelegate):
-    """Vẽ dòng: chữ cái đầu của tên và nhãn cấp bậc."""
+    """Vẽ dòng: chữ cái đầu của tên, điểm trung bình dưới tên và nhãn cấp bậc."""
 
     actions = (("edit", "pencil", "Sửa"), ("delete", "trash-2", "Xóa"))
+    row_height = 58
+
+    def __init__(self):
+        super().__init__()
+        self.standings: dict[int, tuple[Fraction, str]] = {}  # id: (điểm trung bình, mức)
 
     def paint_cell(self, painter: QPainter, option, index, soldier: Soldier) -> None:
         text, rect = index.data() or "", option.rect
@@ -59,11 +69,30 @@ class SoldierDelegate(RowDelegate):
             initial = soldier.full_name.split()[-1][0].upper()
             painter.drawText(circle, Qt.AlignmentFlag.AlignCenter, initial)
             painter.setPen(QColor(theme.TEXT))
-            paint_text(painter, rect.adjusted(56, 0, -8, 0), text)
+            area = QRect(rect.left() + 56, rect.center().y() - 23, rect.width() - 64, 24)
+            paint_text(painter, area, text)
+            painter.setFont(option.font)
+            self._paint_standing(painter, area.translated(0, 23), soldier)
         elif index.column() == RANK and text:
             paint_pill(painter, rect.adjusted(12, 0, -8, 0), text)
         else:
             super().paint_cell(painter, option, index, soldier)
+
+    def _paint_standing(self, painter: QPainter, area: QRect, soldier: Soldier) -> None:
+        """Điểm trung bình các đợt đã chấm và mức độ nhận thức."""
+        painter.setPen(QColor(theme.TEXT_MUTED))
+        if soldier.id not in self.standings:
+            paint_text(painter, area, "Chưa có điểm")
+            return
+        average, grade = self.standings[soldier.id]
+        text = f"Điểm TB {format_score(average)}"
+        paint_text(painter, area, text)
+        icon, color, _ = GRADE_STYLES[grade]
+        color = theme.MOSS if grade == EXCELLENT else color  # nền sáng nên không dùng chữ trắng
+        left = area.left() + painter.fontMetrics().horizontalAdvance(text) + 12
+        icons.paint_icon(painter, icon, QRectF(left, area.center().y() - 7, 15, 15), color)
+        painter.setPen(QColor(color))
+        paint_text(painter, area.adjusted(left - area.left() + 20, 0, 0, 0), GRADES[grade])
 
 
 def _cells(row: int, soldier: Soldier) -> tuple[str, ...]:
@@ -82,9 +111,11 @@ def _cells(row: int, soldier: Soldier) -> tuple[str, ...]:
 class SoldiersPage(QWidget):
     back = Signal()
 
-    def __init__(self, repository):
+    def __init__(self, repository, exams, results):
         super().__init__()
         self.repo = repository
+        self.exams = exams
+        self.results = results
         self._all: list[Soldier] = []
         self._sort = ("full_name", False)
         self._updating = False
@@ -188,6 +219,11 @@ class SoldiersPage(QWidget):
 
     def reload(self, focus_id: int | None = None) -> None:
         self._all = self.repo.soldiers()
+        marks = self.exams.thresholds()
+        people = group_people(self.results.attempts(self.exams.exams()))
+        self.delegate.standings = {
+            p.id: (p.average, marks.grade(p.average)) for p in people if p.done
+        }
         fill_filter(self.unit_box, "Mọi đơn vị", [(u.name, u.id) for u in self.repo.sub_units()])
         for box, title, values in (
             (self.squad_box, "Mọi tiểu đội", distinct(s.squad for s in self._all)),

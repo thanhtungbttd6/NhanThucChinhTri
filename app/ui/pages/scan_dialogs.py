@@ -58,9 +58,9 @@ def blank_sheet(exam: Exam, result: Result) -> QPixmap:
 
 
 def pixmap_from(image: np.ndarray) -> QPixmap:
-    height, width = image.shape
+    height, width = image.shape[:2]
     return QPixmap.fromImage(
-        QImage(image.tobytes(), width, height, width, QImage.Format.Format_Grayscale8)
+        QImage(image.tobytes(), width, height, 3 * width, QImage.Format.Format_BGR888)
     )
 
 
@@ -181,20 +181,44 @@ class SheetView(QWidget):
 
 
 class ResultDialog(OverlayDialog):
-    """Xem phiếu, sửa câu đọc sai rồi xác nhận. Dùng cả để nhập tay khi không có ảnh."""
+    """Xem phiếu, sửa câu đọc sai rồi duyệt. Dùng cả để nhập tay khi không có ảnh.
 
-    def __init__(self, parent, repository, exam: Exam, results: list[Result], index: int):
-        super().__init__(parent, 1080, padding=20)
+    `approving` là đang duyệt lần lượt các phiếu vừa đọc: có danh sách người bên trái,
+    duyệt xong một người thì sang người tiếp theo chưa duyệt.
+    """
+
+    LIST_WIDTH = 210
+
+    def __init__(
+        self,
+        parent,
+        repository,
+        exam: Exam,
+        results: list[Result],
+        index: int,
+        approving: bool = False,
+    ):
+        super().__init__(parent, 1080 + (self.LIST_WIDTH if approving else 0), padding=20)
         self.repo = repository
         self.exam = exam
         self.results = list(results)
         self.index = index
+        self.approving = approving
+        self.approved: set[int] = set()
         self.changed = False
         self._dirty = False
-        self.setWindowTitle("Xem lại phiếu")
+        self.setWindowTitle("Duyệt phiếu" if approving else "Xem lại phiếu")
         columns = QHBoxLayout()
         columns.setSpacing(18)
         height = min(620, parent.window().height() - 120)
+        self.people = QListWidget()
+        self.people.setFixedSize(self.LIST_WIDTH - 18, height)
+        self.people.setAccessibleName("Danh sách phiếu cần duyệt")
+        for result in self.results if approving else ():
+            self.people.addItem(result.full_name)
+        self.people.setVisible(approving and parent.window().width() >= 1240)
+        self.people.currentRowChanged.connect(self._pick)
+        columns.addWidget(self.people)
         self.view = SheetView()
         self.view.edited.connect(self._edited)
         self.area = QScrollArea()
@@ -246,7 +270,7 @@ class ResultDialog(OverlayDialog):
         right.addWidget(self.doubt_list, 1)
         self.guide = label("", "muted", wrap=True)
         right.addWidget(self.guide)
-        self.confirm_button = button("Xác nhận", "check", "primary", self.confirm)
+        self.confirm_button = button("Duyệt", "check", "primary", self.confirm)
         self.confirm_button.setDefault(True)
         right.addWidget(self.confirm_button)
         right.addWidget(button("Đóng", on_click=self.reject))
@@ -269,7 +293,7 @@ class ResultDialog(OverlayDialog):
         manual = result.status == ABSENT
         self.view.show_key = not manual
         self.guide.setText(
-            "Bấm vào ô trên phiếu để nhập câu trả lời, bấm lại để bỏ. Điểm hiện sau khi xác nhận."
+            "Bấm vào ô trên phiếu để nhập câu trả lời, bấm lại để bỏ. Điểm hiện sau khi duyệt."
             if manual
             else "Bấm vào ô trên phiếu để sửa. "
             "Vòng xanh là đúng, vòng đỏ là sai, nét đứt là đáp án."
@@ -278,7 +302,11 @@ class ResultDialog(OverlayDialog):
         answers = result.answers or BLANK * len(key)
         self.view.set_sheet(pixmap, answers, key, result.doubts)
         self.area.verticalScrollBar().setValue(0)
-        self.position.setText(f"Phiếu {self.index + 1} / {len(self.results)}")
+        position = f"Phiếu {self.index + 1} / {len(self.results)}"
+        if self.approving:
+            position += f", đã duyệt {len(self.approved)}"
+            self._mark_people()
+        self.position.setText(position)
         self.previous.setEnabled(self.index > 0)
         self.next.setEnabled(self.index < len(self.results) - 1)
         self.name.setText(result.full_name)
@@ -288,8 +316,8 @@ class ResultDialog(OverlayDialog):
         elif not self.has_image:
             text += "\nKhông có ảnh chụp của phiếu này"
         self.info.setText(text)
-        last = self.index == len(self.results) - 1
-        self.confirm_button.setText("Xác nhận" if last else "Xác nhận, sang phiếu sau")
+        last = self._following() is None
+        self.confirm_button.setText("Duyệt" if last else "Duyệt, sang phiếu sau")
         self._refresh()
 
     def _refresh(self) -> None:
@@ -336,25 +364,60 @@ class ResultDialog(OverlayDialog):
             self,
             "warning",
             "Bỏ các sửa đổi?",
-            "Các ô vừa sửa trên phiếu này chưa được xác nhận.",
+            "Các ô vừa sửa trên phiếu này chưa được duyệt.",
             "Bỏ sửa đổi",
             "Ở lại",
         )
 
     def _go(self, step: int) -> None:
-        if 0 <= self.index + step < len(self.results) and self._may_leave():
-            self.index += step
+        self._show(self.index + step)
+
+    def _pick(self, row: int) -> None:
+        if row != self.index:
+            self._show(row)
+
+    def _show(self, index: int) -> None:
+        if 0 <= index < len(self.results) and self._may_leave():
+            self.index = index
             self._load()
+        elif self.approving:
+            self._mark_people()  # người dùng chọn ở lại, trả dòng đang chọn về chỗ cũ
+
+    def _following(self) -> int | None:
+        """Phiếu mở tiếp sau khi duyệt phiếu này."""
+        rest = [*range(self.index + 1, len(self.results))]
+        if self.approving:
+            rest += range(self.index)
+            rest = [n for n in rest if self.results[n].id not in self.approved]
+        return rest[0] if rest else None
+
+    def _mark_people(self) -> None:
+        self.people.blockSignals(True)
+        for row, result in enumerate(self.results):
+            item = self.people.item(row)
+            if result.id in self.approved:
+                item.setIcon(icons.icon("circle-check", theme.MOSS))
+                item.setToolTip("Đã duyệt")
+            elif result.doubts:
+                item.setIcon(icons.icon("triangle-alert", theme.WARNING))
+                item.setToolTip(f"Chờ duyệt, {len(result.doubts)} câu cần nhìn lại")
+            else:
+                item.setIcon(icons.icon("file-image", theme.TEXT_MUTED))
+                item.setToolTip("Chờ duyệt")
+        self.people.setCurrentRow(self.index)
+        self.people.blockSignals(False)
 
     def confirm(self) -> None:
         self.repo.save(self.current.id, "".join(self.view.answers))
         self.results[self.index] = self.repo.result(self.current.id)
         self.changed = True
         self._dirty = False
-        if self.index < len(self.results) - 1:
-            self._go(1)
-        else:
+        self.approved.add(self.current.id)
+        following = self._following()
+        if following is None:
             self.accept()
+        else:
+            self._show(following)
 
     def reject(self) -> None:
         if self._may_leave():

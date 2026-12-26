@@ -31,29 +31,44 @@ jobs:
       - run: python -m pytest -q
       - name: Chụp màn hình trên Windows
         run: python tools/screenshots.py anh
-      - run: pyinstaller --noconfirm nhanthuc.spec
-      - name: Mở thử ứng dụng đã đóng gói
+      - name: Tạo bộ cài bằng dong-goi.bat
+        shell: cmd
+        run: call dong-goi.bat
+      - name: Cài thử, kích hoạt bằng key và mở phần mềm
         shell: pwsh
         run: |
-          $app = Start-Process dist/KiemTraNhanThuc/KiemTraNhanThuc.exe -PassThru
-          Start-Sleep 12
-          if ($app.HasExited) { throw "Ứng dụng tự thoát với mã $($app.ExitCode)" }
-          $app.Refresh()
-          "Cửa sổ: $($app.MainWindowTitle)"
-          if (-not $app.MainWindowTitle) { throw "Không thấy cửa sổ chính" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          $image = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $image.Save("$PWD/anh/0-ban-dong-goi.png")
-          Stop-Process $app
+          function Open-App($name) {
+            $app = Start-Process "$env:LOCALAPPDATA/Programs/KiemTraNhanThuc/KiemTraNhanThuc.exe" -PassThru
+            Start-Sleep 12
+            if ($app.HasExited) { throw "Ứng dụng tự thoát với mã $($app.ExitCode)" }
+            $app.Refresh()
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $image = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $image.Save("$PWD/anh/0-$name.png")
+            $title = $app.MainWindowTitle
+            Stop-Process $app
+            Start-Sleep 2
+            $title
+          }
+          $setup = Get-Item dist/CaiDat-*.exe
+          "Bộ cài: $($setup.Name), $([math]::Round($setup.Length / 1MB)) MB"
+          $done = Start-Process $setup /VERYSILENT, /SUPPRESSMSGBOXES -Wait -PassThru
+          if ($done.ExitCode) { throw "Bộ cài báo lỗi $($done.ExitCode)" }
           $folder = "$env:LOCALAPPDATA/NhanThucChinhTri"
+          Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
+          $title = Open-App "chua-kich-hoat"
+          if ($title -notlike "Kích hoạt*") { throw "Chưa kích hoạt mà mở được: $title" }
+          if (Test-Path "$folder/data.db") { throw "Chưa kích hoạt mà đã tạo dữ liệu" }
+          $uuid = (Get-CimInstance Win32_ComputerSystemProduct).UUID
+          .venv/Scripts/python tools/license_tool.py --uuid $uuid --ra "$folder/license.key" | Out-Null
+          $title = Open-App "da-kich-hoat"
+          if ($title -ne "Phần mềm kiểm tra nhận thức chính trị") { throw "Key đúng mà không mở được: $title" }
           if (-not (Test-Path "$folder/data.db")) { throw "Chưa tạo tệp dữ liệu" }
           if ((Get-Item "$folder/app.log").Length -gt 0) { Get-Content "$folder/app.log"; throw "Có lỗi trong nhật ký" }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: KiemTraNhanThuc-Windows
-          path: dist/KiemTraNhanThuc
+          $sample = "$env:LOCALAPPDATA/Programs/KiemTraNhanThuc/_internal/du-lieu-mau"
+          if (-not (Test-Path "$sample/data.db")) { throw "Bộ cài thiếu dữ liệu mẫu" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

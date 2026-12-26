@@ -1,19 +1,24 @@
 import random
+from dataclasses import replace
 from datetime import date
 from fractions import Fraction
 
 import pytest
 from openpyxl import load_workbook
 
-from app.core.exams import ExamInput, even_shares
-from app.core.grading import ABSENT, DONE, REVIEW, Thresholds
+from app.core.exams import Exam, ExamInput, even_shares
+from app.core.grading import ABSENT, DONE, REVIEW, Result, Thresholds
 from app.core.questions import APPROVED, LETTERS
 from app.core.roster import SoldierInput
 from app.core.statistics import (
+    Attempt,
     correct_rates,
     format_percent,
     group_people,
+    rank_exam,
+    rank_people,
     summarize,
+    summarize_people,
     summarize_units,
     tally_questions,
 )
@@ -253,3 +258,33 @@ def test_bad_backup_is_refused(database, tmp_path, name):
     assert RosterRepository(database).count() == 6
     leftovers = {p.name for p in database.path.parent.iterdir() if p.is_dir()}
     assert leftovers <= {"backups", "scans"}
+
+
+def test_ranking_shares_place_on_equal_scores(database):
+    exam = Exam(1, "A", "Đợt", "", date(2026, 12, 1), 30, 4, 1, 5)
+    marks = (("Lê An", 4), ("Vũ Bình", 3), ("Đỗ Ánh", 3), ("Hồ Cường", 1), ("Ngô Dũng", None))
+    attempts = []
+    for number, (name, correct) in enumerate(marks, start=1):
+        done = {} if correct is None else {"answers": "ABCD", "correct": correct, "confirmed": True}
+        attempts.append(Attempt(number, exam, Result(number, number, name, "B1", "101", 4, **done)))
+    ranking = rank_exam(attempts)
+    assert [(r.place, r.item.result.full_name) for r in ranking] == [
+        (1, "Lê An"),
+        (2, "Đỗ Ánh"),
+        (2, "Vũ Bình"),
+        (4, "Hồ Cường"),
+    ]
+    later = replace(exam, id=2, exam_date=date(2026, 12, 20))
+    attempts.append(Attempt(4, later, replace(attempts[0].result, id=9, full_name="Hồ Cường")))
+    people = group_people(attempts)
+    # Hồ Cường: (2,5 + 10) / 2 = 6,25, vẫn sau hai người 7,5.
+    assert [(r.place, r.item.average) for r in rank_people(people)] == [
+        (1, 10),
+        (2, Fraction(15, 2)),
+        (2, Fraction(15, 2)),
+        (4, Fraction(25, 4)),
+    ]
+    total = summarize_people(people, Thresholds())
+    assert (total.participants, total.done, total.absent) == (5, 4, 1)
+    assert total.grades == {"excellent": 1, "good": 2, "passed": 1, "failed": 0}
+    assert total.pass_rate == 1 and total.average == Fraction(125, 16)

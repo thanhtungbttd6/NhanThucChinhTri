@@ -142,6 +142,11 @@ class RowDelegate(QStyledItemDelegate):
         """Vẽ nội dung một ô. Lớp con vẽ riêng các cột đặc biệt."""
         paint_text(painter, option.rect.adjusted(12, 0, -8, 0), index.data() or "")
 
+    def paint_number(self, painter: QPainter, option, index, item) -> None:
+        """Cột đầu: số thứ tự."""
+        painter.setPen(QColor(theme.TEXT_MUTED))
+        paint_text(painter, option.rect, index.data(), Qt.AlignmentFlag.AlignHCenter)
+
     def sizeHint(self, option, index) -> QSize:
         return QSize(80, self.row_height)
 
@@ -177,8 +182,7 @@ class RowDelegate(QStyledItemDelegate):
         painter.setFont(option.font)
         painter.setPen(QColor(theme.TEXT))
         if index.column() == 0:
-            painter.setPen(QColor(theme.TEXT_MUTED))
-            paint_text(painter, rect, index.data(), Qt.AlignmentFlag.AlignHCenter)
+            self.paint_number(painter, option, index, item)
         elif self._is_actions(index):
             for box, name, icon, _ in self._action_boxes(rect):
                 danger = name == "delete"

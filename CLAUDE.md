@@ -29,7 +29,7 @@ app/demo/        dữ liệu mẫu: người, bài làm, ảnh phiếu, bài gi�
 app/ui/          cửa sổ, trang, thành phần dùng chung, theme.py
 assets/          phông chữ, icon SVG, hình minh họa
 samples/         tệp mẫu, dữ liệu giả
-tools/           tạo âm thanh, icon, dữ liệu giả, chụp màn hình
+tools/           đóng gói, cấp license, tạo âm thanh, icon, dữ liệu giả, chụp màn hình
 tests/
 ```
 
@@ -50,8 +50,14 @@ tests/
 - Câu hỏi: 4 phương án, 1 đáp án đúng, 3 mức độ (Nhận biết, Thông hiểu, Vận dụng). Câu mẫu và câu nhập Excel vào ở trạng thái `draft`; mọi câu mẫu phải có nguồn.
 - Câu từ tài liệu: `importers/lecture_file.py` đọc PDF, `importers/word.py` đọc `.docx` và `.doc` không cần Word, `core/lecture.py` dọn chữ, `core/drafting.py` tạo câu nháp. Đáp án và câu dẫn phải là nguyên văn trong tài liệu; tài liệu không ghi đáp án thì để trống, không đoán.
 - Danh sách chiến sĩ: chỉ họ tên và đơn vị là bắt buộc. Tên xếp theo tên gọi trước; cấp bậc xếp theo quân hàm. Nhập Excel bỏ qua dòng lỗi, báo số dòng, không nhập trùng họ tên và quê quán trong cùng đơn vị.
-- Dữ liệu mẫu nằm ở thư mục riêng `du-lieu-mau` với tệp `data.db` riêng; `ui/session.py` chuyển qua lại bằng cách mở cửa sổ mới. Không bao giờ ghi dữ liệu mẫu vào dữ liệu của đơn vị.
+- Dữ liệu mẫu nằm ở thư mục riêng `du-lieu-mau` với tệp `data.db` riêng; `ui/session.py` chuyển qua lại bằng cách mở cửa sổ mới. Không bao giờ ghi dữ liệu mẫu vào dữ liệu của đơn vị. Đổi nội dung mẫu thì tăng `VERSION` trong `app/demo`.
+- Xếp hạng: bằng điểm thì cùng hạng (1, 2, 2, 4). Mức độ nhận thức chung của một người tính theo điểm trung bình các đợt, dùng mức điểm trong cài đặt.
 - Khi đã có bảng bài làm: không xóa hẳn chiến sĩ có lịch sử kiểm tra, chỉ ẩn khỏi danh sách.
+
+## License key
+
+- Chỉ bản đóng gói hỏi key (`app/activation.py`). Key là chữ ký Ed25519 trên UUID của máy; phần mềm chỉ chứa khóa công khai (`app/license_public.py`, tự sinh khi đóng gói, không commit).
+- Khóa bí mật và sổ cấp key nằm ngoài mã nguồn, trên máy người cấp. Không bao giờ đưa vào Git, bộ cài hay nhật ký.
 
 ## Phiếu trả lời và đọc ảnh
 
@@ -61,7 +67,9 @@ tests/
 - QR có thể không đọc được dù ô tô vẫn rõ: in thêm mã số bằng chữ và cho cán bộ chọn người thủ công.
 - Phiếu thiếu mã góc, câu bỏ trống, câu tô nhiều ô hoặc độ đen lưng chừng đưa vào danh sách "Cần xem lại". Không đoán im lặng.
 - Ô có mực từ 50% diện tích là đã tô, 20–50% là lưng chừng (`core/grading.py`). Mới thử bằng ảnh giả, cần chỉnh lại theo ảnh thật.
-- Phiếu có câu cần xem lại được ghi ngay nhưng `confirmed = 0`, chưa tính vào thống kê cho đến khi cán bộ xác nhận.
+- Mọi phiếu đọc từ ảnh được ghi ngay với `confirmed = 0` rồi mở cửa sổ duyệt từng người (`ResultDialog(approving=True)`); chỉ tính vào thống kê khi cán bộ bấm Duyệt.
+- Đọc màu: đo độ đen trên giá trị nhỏ hơn giữa ảnh xám và kênh đỏ, để bút bi xanh rõ như bút đen.
+- Trang Chấm phiếu chỉ hiện đợt chưa xong (`Exam.finished`). Đợt có người vắng thì cán bộ bấm Kết thúc chấm (`exams.closed`).
 - Ảnh đã nắn phẳng lưu ở thư mục `scans` cạnh tệp dữ liệu, tên là id bài.
 - Xử lý ảnh ở luồng nền (`ScanJob`), từng ảnh một để tiết kiệm bộ nhớ; ghi dữ liệu ở luồng chính.
 - Đọc ảnh bằng `np.fromfile` + `cv2.imdecode`, vì `cv2.imread` có thể lỗi với đường dẫn tiếng Việt trên Windows.
@@ -105,7 +113,7 @@ python tools/screenshots.py /tmp/anh            # chụp mọi màn hình ở 13
 python tools/screenshots.py /tmp/anh 1093 583 1.25   # màn hình nhỏ, tỷ lệ 125%
 ```
 
-Trên Linux không có màn hình: đặt `QT_QPA_PLATFORM=offscreen` và cài `libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1`. PyInstaller không đóng gói chéo: bản `.exe` phải tạo trên Windows.
+Trên Linux không có màn hình: đặt `QT_QPA_PLATFORM=offscreen` và cài `libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1`. PyInstaller không đóng gói chéo: bản `.exe` phải tạo trên Windows, bằng `dong-goi.bat`.
 
 ## Cách làm việc
 

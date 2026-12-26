@@ -17,7 +17,7 @@ EXCELLENT, GOOD, PASSED, FAILED = "excellent", "good", "passed", "failed"
 GRADES = {EXCELLENT: "Giỏi", GOOD: "Khá", PASSED: "Đạt", FAILED: "Không đạt"}
 
 ABSENT, REVIEW, DONE = "absent", "review", "done"
-RESULT_STATUSES = {ABSENT: "Chưa nộp", REVIEW: "Cần xem lại", DONE: "Đã chấm"}
+RESULT_STATUSES = {ABSENT: "Chưa nộp", REVIEW: "Chờ duyệt", DONE: "Đã chấm"}
 
 
 @dataclass(frozen=True)
